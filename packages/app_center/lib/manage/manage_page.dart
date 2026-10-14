@@ -250,9 +250,9 @@ class _ActionButtons extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final isRefreshingAll = ref
-        .watch(currentlyRefreshAllSnapsProvider)
-        .isNotEmpty;
+    final isRefreshingAll = ref.watch(
+      currentlyRefreshAllSnapsProvider.select((r) => r.snapNames.isNotEmpty),
+    );
     final isUpdatingAllDebs = ref
         .watch(currentlyUpdatingAllDebsProvider)
         .isNotEmpty;
