@@ -80,6 +80,34 @@ void main() {
       expect(packageKit.isAvailable, isFalse);
     });
 
+    test('access denied by AppArmor', () async {
+      final dbus = createMockDbusClient();
+      when(
+        dbus.callMethod(
+          path: DBusObjectPath(_dBusObjectPath),
+          destination: _dBusName,
+          name: 'StartServiceByName',
+          interface: _dBusInterface,
+          values: const [DBusString(_packageKitDBusName), DBusUint32(0)],
+        ),
+      ).thenThrow(
+        DBusAccessDeniedException(
+          DBusMethodErrorResponse('org.freedesktop.DBus.Error.AccessDenied'),
+        ),
+      );
+      final client = createMockPackageKitClient();
+      final packageKit = PackageKitService(
+        dbus: dbus,
+        client: client,
+        fs: MemoryFileSystem.test(),
+      );
+
+      await packageKit.activateService();
+
+      expect(packageKit.isAvailable, isFalse);
+      verifyNever(client.connect());
+    });
+
     test('service not installed', () async {
       final dbus = createMockDbusClient();
       when(

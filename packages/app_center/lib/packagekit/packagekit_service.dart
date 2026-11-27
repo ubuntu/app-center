@@ -304,6 +304,10 @@ class PackageKitService {
       log.info(
         'Could not connect to PackageKit - marking service as unavailable',
       );
+    } on DBusAccessDeniedException catch (_) {
+      log.info(
+        'Access to PackageKit denied - marking service as unavailable',
+      );
     }
   }
 
