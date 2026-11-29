@@ -489,5 +489,29 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "managePageVersionUpdateSemanticLabel": "从版本 {version} 更新至 {updateVersion}",
+    "@managePageVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsAdditionalInfoLabel": "附加信息",
+    "appDetailsPackageFormatLabel": "软件包格式",
+    "appDetailsCategoryLabel": "类别",
+    "appDetailsInstallDateLabel": "安装日期",
+    "appDetailsInstalledSizeLabel": "安装大小",
+    "appDetailsNotInstalled": "尚未安装",
+    "appDetailsNotAvailable": "暂无",
+    "appDetailsChoosePackageFormatAction": "选择软件包格式…",
+    "appDetailsChoosePackageFormatTitle": "选择软件包格式",
+    "appDetailsPackageSourceLabel": "来源",
+    "appDetailsVerifiedPublisherSemanticLabel": "已验证的发布者",
+    "appDetailsVerifiedPublisherTooltip": "已验证的发布者：经 Canonical 验证的可信组织，发布来源可靠且维护良好的 Snap 软件包。",
+    "appDetailsPackageSourceSnapStore": "Snap 商店"
 }
