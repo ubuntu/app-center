@@ -22,6 +22,20 @@ import 'test_utils.dart';
 const _entry = AppDetailsEntry.snap('testsnap');
 const _debEntry = AppDetailsEntry.debComponent('org.test.app');
 
+/// StoreApp adds the mouse to the drag-scroll devices.
+Widget _storeScrollBehavior(Widget child) => ScrollConfiguration(
+  behavior: const MaterialScrollBehavior().copyWith(
+    dragDevices: {
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.unknown,
+      PointerDeviceKind.trackpad,
+    },
+  ),
+  child: child,
+);
+
 void main() {
   tearDown(resetAllServices);
 
@@ -33,6 +47,7 @@ void main() {
     ObservedOperation? activeOperation,
     PackageSourceSnapshot? snap,
     bool deb = false,
+    Widget Function(Widget child)? wrap,
   }) async {
     final entry = deb ? _debEntry : _entry;
     lookup = Completer();
@@ -63,12 +78,14 @@ void main() {
         ),
       ],
     );
-    await tester.pumpApp(
-      (_) => UncontrolledProviderScope(
-        container: container,
-        child: UnifiedAppPage(entry: entry),
-      ),
+    Widget page = UncontrolledProviderScope(
+      container: container,
+      child: UnifiedAppPage(entry: entry),
     );
+    if (wrap != null) {
+      page = wrap(page);
+    }
+    await tester.pumpApp((_) => page);
     await tester.pump();
   }
 
@@ -268,6 +285,114 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(position.pixels, greaterThan(0));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('mouse drags select text instead of scrolling the page', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      final clipboardCalls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (message) async {
+          clipboardCalls.add(message);
+          return message.method == 'Clipboard.getData'
+              ? <String, dynamic>{'text': ''}
+              : null;
+        },
+      );
+
+      await pumpPage(tester, wrap: _storeScrollBehavior);
+      await finishLookup(tester);
+
+      // Shrink the window so the page can scroll.
+      tester.view.physicalSize =
+          (const Size(800, 250) + const Offset(54, 54)) *
+          tester.view.devicePixelRatio;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pump();
+
+      final position = Scrollable.of(
+        tester.element(find.text('Snap App')),
+      ).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+
+      // Drag the mouse downwards across the text.
+      final drag = await tester.startGesture(
+        tester.getCenter(find.text('Snap App')),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, 12));
+        await tester.pump();
+      }
+      await drag.up();
+      await tester.pump();
+
+      expect(position.pixels, 0, reason: 'the mouse drag must not scroll');
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+
+      final setData = clipboardCalls
+          .where((call) => call.method == 'Clipboard.setData')
+          .toList();
+      expect(setData, isNotEmpty);
+      expect((setData.single.arguments as Map)['text'] as String, isNotEmpty);
+
+      // Touch drags still scroll the page.
+      final touch = await tester.startGesture(
+        tester.getCenter(find.text('Snap App')),
+      );
+      for (var i = 0; i < 10; i++) {
+        await touch.moveBy(const Offset(0, -12));
+        await tester.pump();
+      }
+      await touch.up();
+      await tester.pump();
+      expect(position.pixels, greaterThan(0));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('mouse drags over empty areas scroll the page', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await pumpPage(tester, wrap: _storeScrollBehavior);
+      await finishLookup(tester);
+
+      // Shrink the window so the page can scroll.
+      tester.view.physicalSize =
+          (const Size(800, 250) + const Offset(54, 54)) *
+          tester.view.devicePixelRatio;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pump();
+
+      final position = Scrollable.of(
+        tester.element(find.text('Snap App')),
+      ).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+
+      // The app icon is not text, so a mouse drag starting on it pans the
+      // page instead of selecting.
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byType(AppIcon)),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, -12));
+        await tester.pump();
+      }
+      await drag.up();
+      await tester.pump();
       expect(position.pixels, greaterThan(0));
     } finally {
       debugDefaultTargetPlatformOverride = null;
