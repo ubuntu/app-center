@@ -27,19 +27,8 @@ class LocalDebPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final model = ref.watch(localDebModelProvider(path: path));
-    // Removal stays hidden until AppStream says the desktop doesn't need it.
-    final components = ref.watch(componentsByPackageProvider).value;
-    final desktops = ref.watch(currentDesktopsProvider);
     return model.when(
-      data: (debData) {
-        final component = components?[debData.details.packageId.name];
-        return _LocalDebPage(
-          debData: debData,
-          canRemove:
-              components != null &&
-              !(component?.isCompulsoryFor(desktops) ?? false),
-        );
-      },
+      data: (debData) => _LocalDebPage(debData: debData),
       loading: () => const Center(child: YaruCircularProgressIndicator()),
       error: (error, stackTrace) => ErrorView(
         error: error,
@@ -50,10 +39,9 @@ class LocalDebPage extends ConsumerWidget {
 }
 
 class _LocalDebPage extends StatelessWidget {
-  const _LocalDebPage({required this.debData, required this.canRemove});
+  const _LocalDebPage({required this.debData});
 
   final LocalDebData debData;
-  final bool canRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +73,7 @@ class _LocalDebPage extends StatelessWidget {
         spacing: kSpacing,
         runSpacing: kSpacing,
         children: [
-          _LocalDebActionButtons(debData: debData, canRemove: canRemove),
+          _LocalDebActionButtons(debData: debData),
           if (debData.installedVersion case final String installedVersion)
             Text(l10n.localDebInstalledVersion(installedVersion)),
         ],
@@ -109,17 +97,19 @@ class _LocalDebPage extends StatelessWidget {
 enum _Actions { install, cancel }
 
 class _LocalDebActionButtons extends ConsumerWidget {
-  const _LocalDebActionButtons({
-    required this.debData,
-    required this.canRemove,
-  });
+  const _LocalDebActionButtons({required this.debData});
 
   final LocalDebData debData;
-  final bool canRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    // Removal stays hidden until AppStream says the desktop doesn't need it.
+    final components = ref.watch(componentsByPackageProvider).value;
+    final desktops = ref.watch(currentDesktopsProvider);
+    final component = components?[debData.details.packageId.name];
+    final canRemove =
+        components != null && !(component?.isCompulsoryFor(desktops) ?? false);
 
     Future<void> confirmInstallCallback() async {
       final userChoice = await showYaruInfoDialog(
