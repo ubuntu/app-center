@@ -404,7 +404,7 @@
     "driversPageErrorLabel": "Xəta",
     "driversPageRetryLabel": "Yenidən cəhd et",
     "driversPageNoDriversFoundMessage": "Daxili sürücülərdən istifadə olunur. Əlavə sürücü tapılmadı.",
-    "driversPageUnavailableTitle": "Sürücü idarəetməsi əlçatan deyil",
+    "driversPageUnavailableTitle": "Drayver idarəetməsi əlçatan deyil",
     "driversPageUnsupportedMessage": "Sürücü idarəetmə xidməti əlçatan deyil. snapd xidmətinin yenilənmiş olduğuna və ubuntu-drivers-common paketinin quraşdırıldığına əmin olun.",
     "driversPageSwitchBranchLabel": "Budağı dəyiş",
     "driversPageSwitchBranchTitle": "Budağı dəyiş",
