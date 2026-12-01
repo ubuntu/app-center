@@ -53,20 +53,17 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       final componentsByPkg = await ref.read(
         componentsByPackageProvider.future,
       );
-      final desktopApps =
-          ref.read(desktopAppPackagesProvider).value ?? const <String>{};
 
       // Build map of package name -> update package ID
       final newUpdatesMap = {
         for (final u in updatesMap) u.packageId.name: u.packageId,
       };
 
-      // Filter to packages with Appstream or desktop entries that have updates
+      // Filter to packages with Appstream entries that have updates
       final guiPackagesWithUpdates = installed
           .where(
             (pkg) =>
-                (componentsByPkg.containsKey(pkg.packageId.name) ||
-                    desktopApps.contains(pkg.packageId.name)) &&
+                componentsByPkg.containsKey(pkg.packageId.name) &&
                 newUpdatesMap.containsKey(pkg.packageId.name),
           )
           .toList();
@@ -85,7 +82,6 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
           id: component?.id ?? name,
           packageInfo: pkg,
           component: component,
-          hasDesktopEntry: desktopApps.contains(name),
           details: details[name],
           updatePackageId: newUpdatesMap[name],
         );
@@ -121,6 +117,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       final updatedDeb = deb.copyWith(
         updatePackageId: null,
         activeTransactionId: null,
+        activeTransactionKind: null,
       );
       ref.read(installedAppsProvider.notifier).addDebToList(updatedDeb);
     } on PackageKitTransactionCancelled {
@@ -179,8 +176,10 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
         ref.read(errorStreamControllerProvider).add(error);
       }
     }
-    ref.invalidateSelf();
-    ref.invalidate(localDebsProvider);
+    // Transactions ending mid-batch don't reload these, see
+    // [reloadsInstalledPackages].
+    ref.invalidate(installedPackagesProvider);
+    ref.invalidate(debsWithUpdatesProvider);
   }
 
   /// Cancels all in-progress transactions for the current bulk update.
@@ -200,14 +199,19 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
   }
 
-  /// Updates the active transaction ID for a deb in the current state,
-  /// used to track which PackageKit transaction is running for a given deb.
+  /// Updates the active transaction for a deb in the current state,
+  /// used to track which PackageKit update is running for a given deb.
   void _updateTransactionId(String debId, int? transactionId) {
     if (!state.hasValue) return;
     state = AsyncData(
       state.value!.map((d) {
         if (d.id == debId) {
-          return d.copyWith(activeTransactionId: transactionId);
+          return d.copyWith(
+            activeTransactionId: transactionId,
+            activeTransactionKind: transactionId == null
+                ? null
+                : PackageKitMutationKind.update,
+          );
         }
         return d;
       }).toList(),

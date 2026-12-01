@@ -10,6 +10,7 @@ import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/manage_app_tile.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
+import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/snapd/currently_installing_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -203,7 +204,7 @@ class ManagePage extends ConsumerWidget {
           builder: (context, ref, child) {
             final installedAppsModel = ref.watch(installedAppsProvider);
             return installedAppsModel.when(
-              // Third-party debs are merged in later; keep the list meanwhile.
+              // Keep the list while it refreshes after a transaction.
               skipLoadingOnReload: true,
               data: (apps) => SliverList.builder(
                 itemCount: apps.length,
@@ -223,6 +224,47 @@ class ManagePage extends ConsumerWidget {
                   child: YaruCircularProgressIndicator(),
                 ),
               ),
+            );
+          },
+        ),
+
+        Consumer(
+          builder: (context, ref, child) {
+            // Loads after the lists above and only shows up once it has apps.
+            final apps = ref.watch(thirdPartyAppsProvider).value ?? const [];
+            if (apps.isEmpty) {
+              return const SliverToBoxAdapter(child: SizedBox.shrink());
+            }
+            return SliverMainAxisGroup(
+              slivers: [
+                SliverList.list(
+                  children: [
+                    const SizedBox(height: kSectionSpacing),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.managePageThirdPartyLabel,
+                        style: Theme.of(context).textTheme.titleMedium!
+                            .copyWith(fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    const SizedBox(height: kSpacing),
+                    Text(l10n.managePageDebUpdatesMessage),
+                    const SizedBox(height: kMarginLarge),
+                  ],
+                ),
+                SliverList.builder(
+                  itemCount: apps.length,
+                  itemBuilder: (context, index) => ManageAppTile(
+                    app: apps[index],
+                    position: determineTilePosition(
+                      index: index,
+                      length: apps.length,
+                    ),
+                    hasFixedSize: true,
+                  ),
+                ),
+              ],
             );
           },
         ),

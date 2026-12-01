@@ -7,7 +7,9 @@ import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
+import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart' show Level, LogRecord, Logger;
@@ -17,6 +19,7 @@ import 'package:snapd/snapd.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 import 'test_utils.dart';
+import 'test_utils.mocks.dart';
 
 void main() {
   test('no updates available', () async {
@@ -88,11 +91,7 @@ void main() {
     test('returns installed debs from appstream components', () async {
       createMockAppstreamService(
         components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
+          gimpComponent(),
           createAppstreamComponent(
             id: 'inkscape',
             name: 'Inkscape',
@@ -102,11 +101,7 @@ void main() {
       );
       createMockPackageKitService(
         installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
+          gimpPackage,
           const PackageKitPackageEvent(
             info: PackageKitInfo.installed,
             packageId: PackageKitPackageId(name: 'inkscape', version: '1.2'),
@@ -129,7 +124,7 @@ void main() {
       );
 
       final container = createContainer();
-      final debs = await readLocalDebs(container);
+      final debs = await container.read(localDebsProvider.future);
 
       expect(debs, hasLength(2));
       expect(debs.map((d) => d.id), containsAll(['gimp', 'inkscape']));
@@ -142,21 +137,11 @@ void main() {
 
     test('skips packages without appstream entries', () async {
       createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
+        components: [gimpComponent()],
       );
       createMockPackageKitService(
         installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
+          gimpPackage,
           const PackageKitPackageEvent(
             info: PackageKitInfo.installed,
             packageId: PackageKitPackageId(name: 'system-pkg', version: '1.0'),
@@ -166,33 +151,67 @@ void main() {
       );
 
       final container = createContainer();
-      final debs = await readLocalDebs(container);
+      final debs = await container.read(localDebsProvider.future);
 
       expect(debs, hasLength(1));
       expect(debs.first.id, equals('gimp'));
     });
 
-    test('includes manually installed packages with a desktop entry', () async {
+    test('includes update info when available', () async {
       createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
+        components: [gimpComponent()],
       );
       createMockPackageKitService(
         installedPackages: [
+          gimpPackage,
+        ],
+        availableUpdates: [
           const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '157.0',
-              data: 'manual:google_llc-stable-main',
-            ),
-            summary: 'The web browser from Google',
+            info: PackageKitInfo.available,
+            packageId: PackageKitPackageId(name: 'gimp', version: '2.11'),
+            summary: 'GIMP update',
           ),
+        ],
+      );
+
+      final container = createContainer();
+      final debs = await container.read(localDebsProvider.future);
+
+      expect(debs, hasLength(1));
+      expect(debs.first.hasUpdate, isTrue);
+      expect(debs.first.updateVersion, equals('2.11'));
+    });
+
+    test('lists only snaps when PackageKit is unavailable', () async {
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService(available: false);
+      registerMockSnapdService(installedSnaps: [createSnap(name: 'firefox')]);
+
+      final container = createContainer();
+      container.read(showLocalSystemAppsProvider.notifier).state = true;
+      container.listen(installedAppsProvider, (_, __) {});
+      await pumpEventQueue();
+      final apps = await container.read(installedAppsProvider.future);
+      await container
+          .read(localDebUpdatesModelProvider.notifier)
+          .silentUpdatesCheck();
+
+      expect(apps.single, isA<ManageSnapData>());
+      verifyNever(packageKit.getInstalledPackages());
+      verifyNever(packageKit.getUpdates());
+    });
+  });
+
+  group('third-party debs', () {
+    tearDown(resetAllServices);
+
+    test('lists manually installed packages with a desktop entry', () async {
+      createMockAppstreamService(
+        components: [gimpComponent()],
+      );
+      createMockPackageKitService(
+        installedPackages: [
+          chromePackage,
           const PackageKitPackageEvent(
             info: PackageKitInfo.installed,
             packageId: PackageKitPackageId(
@@ -245,20 +264,16 @@ void main() {
       );
 
       final container = createContainer();
-      final debs = await readLocalDebs(container);
+      final debs = await readThirdPartyDebs(container);
 
       expect(debs.map((d) => d.id), ['google-chrome-stable', 'ac-test-app']);
-      final chrome = debs.first;
-      expect(chrome.component, isNull);
-      expect(chrome.hasDesktopEntry, isTrue);
-      expect(ManageAppData.localDeb(debInfo: chrome).isLaunchable, isTrue);
-      expect(
-        ManageAppData.localDeb(debInfo: chrome).name,
-        'google-chrome-stable',
-      );
+      final chrome = ManageAppData.localDeb(debInfo: debs.first);
+      expect(chrome.isLaunchable, isTrue);
+      expect(chrome.name, 'google-chrome-stable');
+      expect(await container.read(localDebsProvider.future), isEmpty);
     });
 
-    test('keeps the installed list when listing files fails', () async {
+    test('leave the other lists alone while files are listed', () async {
       registerMockSnapdService(
         installedSnaps: [
           createSnap(
@@ -268,110 +283,61 @@ void main() {
           ),
         ],
       );
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
+      createMockAppstreamService(components: [gimpComponent()]);
       final packageKit = createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '157.0',
-              data: 'manual:google_llc-stable-main',
-            ),
-            summary: 'The web browser from Google',
-          ),
-        ],
+        installedPackages: [gimpPackage, chromePackage],
+      );
+      final files = Completer<Map<String, List<String>>>();
+      when(packageKit.getFiles(any)).thenAnswer((_) => files.future);
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(thirdPartyAppsProvider, (_, __) {});
+      Future<List<String>> installedNames() async => [
+        for (final app in await container.read(installedAppsProvider.future))
+          app.name,
+      ];
+
+      expect(await installedNames(), unorderedEquals(['Firefox', 'GIMP']));
+
+      files.complete(chromeFiles);
+      final thirdParty = await container.read(thirdPartyAppsProvider.future);
+      expect(thirdParty.map((a) => a.name), ['google-chrome-stable']);
+      expect(await installedNames(), unorderedEquals(['Firefox', 'GIMP']));
+    });
+
+    test('are left out when listing files fails', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [gimpPackage, chromePackage],
       );
       when(
         packageKit.getFiles(any),
       ).thenAnswer((_) async => throw Exception('GetFiles failed'));
-
-      final container = createContainer(
-        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
-      );
+      final container = createContainer();
       container.listen(installedAppsProvider, (_, __) {});
-      await pumpEventQueue();
-      final installed = await container.read(installedAppsProvider.future);
 
-      expect(installed.map((a) => a.name), containsAll(['Firefox', 'GIMP']));
-      expect(installed, hasLength(2));
+      expect(await readThirdPartyDebs(container), isEmpty);
+      final installed = await container.read(installedAppsProvider.future);
+      expect(installed.map((a) => a.name), ['GIMP']);
     });
 
-    test('lists snaps and AppStream debs while files are listed', () async {
-      registerMockSnapdService(
-        installedSnaps: [
-          createSnap(
-            name: 'firefox',
-            title: 'Firefox',
-            apps: [const SnapApp(name: 'firefox')],
-          ),
-        ],
-      );
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
+    test('list files after the regular list has its details', () async {
+      createMockAppstreamService(components: [gimpComponent()]);
       final packageKit = createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '157.0',
-              data: 'manual:google_llc-stable-main',
-            ),
-            summary: 'The web browser from Google',
-          ),
-        ],
-      );
-      final files = Completer<Map<String, List<String>>>();
-      when(packageKit.getFiles(any)).thenAnswer((_) => files.future);
-
-      final container = createContainer(
-        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
-      );
-      container.listen(installedAppsProvider, (_, __) {});
-      await pumpEventQueue();
-      var installed = await container.read(installedAppsProvider.future);
-      expect(
-        installed.map((a) => a.name),
-        unorderedEquals(['Firefox', 'GIMP']),
+        installedPackages: [gimpPackage, chromePackage],
+        packageFiles: chromeFiles,
       );
 
-      files.complete({
-        'google-chrome-stable': [
-          '/usr/share/applications/google-chrome.desktop',
-        ],
-      });
-      await pumpEventQueue();
-      installed = await container.read(installedAppsProvider.future);
-      expect(
-        installed.map((a) => a.name),
-        unorderedEquals(['Firefox', 'GIMP', 'google-chrome-stable']),
-      );
+      await readThirdPartyDebs(createContainer());
+
+      verifyInOrder([
+        packageKit.getDetails([gimpPackage.packageId]),
+        packageKit.getFiles([chromeId]),
+        packageKit.getDetails([chromeId]),
+      ]);
     });
 
     test('lists files only for new or changed packages', () async {
@@ -400,14 +366,14 @@ void main() {
       );
       final container = createContainer();
 
-      await readLocalDebs(container);
+      await readThirdPartyDebs(container);
       expect(verify(packageKit.getFiles(captureAny)).captured.single, [
         id('chrome', '1'),
         id('slack', '1'),
       ]);
 
       container.invalidate(installedPackagesProvider);
-      await readLocalDebs(container);
+      await readThirdPartyDebs(container);
       verifyNever(packageKit.getFiles(any));
 
       when(packageKit.getInstalledPackages()).thenAnswer(
@@ -417,7 +383,7 @@ void main() {
         ],
       );
       container.invalidate(installedPackagesProvider);
-      final debs = await readLocalDebs(container);
+      final debs = await readThirdPartyDebs(container);
       expect(verify(packageKit.getFiles(captureAny)).captured.single, [
         id('chrome', '2'),
       ]);
@@ -446,14 +412,10 @@ void main() {
             summary: 'The web browser from Google',
           ),
         ],
-        packageFiles: {
-          'google-chrome-stable': [
-            '/usr/share/applications/google-chrome.desktop',
-          ],
-        },
+        packageFiles: chromeFiles,
       );
 
-      final debs = await readLocalDebs(createContainer());
+      final debs = await readThirdPartyDebs(createContainer());
 
       expect(debs, isEmpty);
       expect(
@@ -462,58 +424,137 @@ void main() {
       );
     });
 
-    test('includes update info when available', () async {
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
-      createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
-        ],
-        availableUpdates: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.available,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.11'),
-            summary: 'GIMP update',
-          ),
-        ],
-      );
-
-      final container = createContainer();
-      final debs = await readLocalDebs(container);
-
-      expect(debs, hasLength(1));
-      expect(debs.first.hasUpdate, isTrue);
-      expect(debs.first.updateVersion, equals('2.11'));
-    });
-
-    test('lists only snaps when PackageKit is unavailable', () async {
+    test('stay out of the Updates section', () async {
+      registerMockSnapdService(installedSnaps: []);
       createMockAppstreamService();
-      final packageKit = createMockPackageKitService(available: false);
-      registerMockSnapdService(installedSnaps: [createSnap(name: 'firefox')]);
-
+      createMockPackageKitService(
+        installedPackages: [chromePackage],
+        packageFiles: chromeFiles,
+        availableUpdates: [chromeUpdate],
+      );
       final container = createContainer();
-      container.read(showLocalSystemAppsProvider.notifier).state = true;
-      container.listen(installedAppsProvider, (_, __) {});
-      await pumpEventQueue();
-      final apps = await container.read(installedAppsProvider.future);
+      container.listen(localDebUpdatesModelProvider, (_, __) {});
+
+      final debs = await readThirdPartyDebs(container);
       await container
           .read(localDebUpdatesModelProvider.notifier)
           .silentUpdatesCheck();
 
-      expect(apps.single, isA<ManageSnapData>());
-      verifyNever(packageKit.getInstalledPackages());
-      verifyNever(packageKit.getUpdates());
+      expect(debs.single.hasUpdate, isFalse);
+      expect(container.read(localDebUpdatesModelProvider).value, isEmpty);
+    });
+
+    test('are filtered and sorted like installed apps', () async {
+      createMockAppstreamService();
+      createMockPackageKitService(
+        installedPackages: [
+          chromePackage,
+          const PackageKitPackageEvent(
+            info: PackageKitInfo.installed,
+            packageId: PackageKitPackageId(
+              name: 'ac-test-app',
+              version: '1.0',
+              data: 'manual:local',
+            ),
+            summary: 'Installed from a local file',
+          ),
+        ],
+        packageFiles: {
+          ...chromeFiles,
+          'ac-test-app': ['/usr/share/applications/ac-test-app.desktop'],
+        },
+      );
+      final container = createContainer();
+      container.listen(thirdPartyAppsProvider, (_, __) {});
+      Future<List<String>> names() async => [
+        for (final app in await container.read(thirdPartyAppsProvider.future))
+          app.name,
+      ];
+
+      expect(await names(), ['ac-test-app', 'google-chrome-stable']);
+      container.read(appSortOrderProvider.notifier).state =
+          AppSortOrder.alphabeticalDesc;
+      expect(await names(), ['google-chrome-stable', 'ac-test-app']);
+      container.read(localSnapFilterProvider.notifier).state = 'chrome';
+      expect(await names(), ['google-chrome-stable']);
+      container.read(packageTypeFilterProvider.notifier).state =
+          PackageTypeFilter.snap;
+      expect(await names(), isEmpty);
+    });
+
+    test('removing one shows its progress and drops it', () async {
+      createMockAppstreamService();
+      final removal = Completer<void>();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [chromePackage],
+        packageFiles: chromeFiles,
+        transactionId: 7,
+        waitTransaction: removal.future,
+      );
+      final emitMutation = stubMutationEvents(packageKit);
+      final container = createContainer();
+      final chrome = (await readThirdPartyDebs(container)).single;
+
+      when(packageKit.activeMutations).thenReturn([removalOf(chromePackage)]);
+      final remove = removeThirdPartyDeb(chrome);
+      emitMutation(removalOf(chromePackage));
+      await pumpEventQueue();
+
+      final removing = (await readThirdPartyDebs(container)).single;
+      expect(removing.activeTransactionId, 7);
+      expect(removing.activeTransactionKind, PackageKitMutationKind.remove);
+      verify(packageKit.remove(chromeId, allowDeps: true)).called(1);
+
+      when(packageKit.activeMutations).thenReturn([]);
+      when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
+      removal.complete();
+      emitMutation(
+        removalOf(chromePackage, PackageKitMutationOutcome.success),
+      );
+      await remove;
+      await pumpEventQueue();
+
+      expect(await readThirdPartyDebs(container), isEmpty);
+    });
+
+    test('a cancelled removal clears without reloading packages', () async {
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [chromePackage],
+        packageFiles: chromeFiles,
+      );
+      final emitMutation = stubMutationEvents(packageKit);
+      when(packageKit.activeMutations).thenReturn([removalOf(chromePackage)]);
+      final container = createContainer();
+      expect(
+        (await readThirdPartyDebs(container)).single.activeTransactionId,
+        7,
+      );
+
+      when(packageKit.activeMutations).thenReturn([]);
+      emitMutation(
+        removalOf(chromePackage, PackageKitMutationOutcome.cancelled),
+      );
+      await pumpEventQueue();
+
+      final chrome = (await readThirdPartyDebs(container)).single;
+      expect(chrome.activeTransactionId, isNull);
+      verify(packageKit.getInstalledPackages()).called(1);
+    });
+
+    test('a failed removal is reported', () async {
+      final packageKit = createMockPackageKitService();
+      when(packageKit.waitTransaction(any)).thenAnswer(
+        (_) async => throw PackageKitTransactionError('removal failed'),
+      );
+      // ignore: close_sinks
+      final errors = registerMockErrorStreamControllerService();
+
+      await removeThirdPartyDeb(
+        LocalDebInfo(id: 'google-chrome-stable', packageInfo: chromePackage),
+      );
+
+      verify(errors.add(isA<PackageKitTransactionError>())).called(1);
     });
   });
 
@@ -865,118 +906,6 @@ void main() {
       expect(updates.first.id, equals('gimp'));
     });
 
-    test('silentUpdatesCheck includes third-party desktop apps', () async {
-      registerMockSnapdService(installedSnaps: []);
-      const chromeId = PackageKitPackageId(
-        name: 'google-chrome-stable',
-        version: '157.0',
-        data: 'manual:google_llc-stable-main',
-      );
-      createMockAppstreamService();
-      createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: chromeId,
-            summary: 'The web browser from Google',
-          ),
-        ],
-        packageFiles: {
-          'google-chrome-stable': [
-            '/usr/share/applications/google-chrome.desktop',
-          ],
-        },
-        availableUpdates: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.available,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '158.0',
-            ),
-            summary: 'Chrome update',
-          ),
-        ],
-      );
-
-      final container = createContainer(
-        overrides: [localDebsProvider.overrideWith((ref) async => [])],
-      );
-      container.listen(desktopAppPackagesProvider, (_, __) {});
-      await container.read(desktopAppPackagesProvider.future);
-      await container.read(localDebUpdatesModelProvider.future);
-
-      await container
-          .read(localDebUpdatesModelProvider.notifier)
-          .silentUpdatesCheck();
-
-      final updates = container.read(localDebUpdatesModelProvider).value!;
-      expect(updates.map((d) => d.id), ['google-chrome-stable']);
-      expect(updates.single.hasDesktopEntry, isTrue);
-      expect(updates.single.updateVersion, '158.0');
-    });
-
-    test('silentUpdatesCheck does not wait for listing files', () async {
-      registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
-      final packageKit = createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '157.0',
-              data: 'manual:google_llc-stable-main',
-            ),
-            summary: 'The web browser from Google',
-          ),
-        ],
-        availableUpdates: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.available,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.11'),
-            summary: 'GIMP update',
-          ),
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.available,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '158.0',
-            ),
-            summary: 'Chrome update',
-          ),
-        ],
-      );
-      when(
-        packageKit.getFiles(any),
-      ).thenAnswer((_) => Completer<Map<String, List<String>>>().future);
-
-      final container = createContainer(
-        overrides: [localDebsProvider.overrideWith((ref) async => [])],
-      );
-      container.listen(desktopAppPackagesProvider, (_, __) {});
-      await container.read(localDebUpdatesModelProvider.future);
-
-      await container
-          .read(localDebUpdatesModelProvider.notifier)
-          .silentUpdatesCheck();
-
-      final updates = container.read(localDebUpdatesModelProvider).value!;
-      expect(updates.map((d) => d.id), ['gimp']);
-    });
-
     test('cancelTransaction stops in-progress update', () async {
       registerMockSnapdService(installedSnaps: []);
 
@@ -1125,133 +1054,58 @@ void main() {
       expect(installed, isEmpty);
     });
 
-    test('removeDeb removes a deb without an AppStream entry', () async {
-      registerMockSnapdService(installedSnaps: []);
-      final mockPackageKit = createMockPackageKitService();
-      const chromeId = PackageKitPackageId(
-        name: 'google-chrome-stable',
-        version: '157.0',
-        data: 'manual:google_llc-stable-main',
-      );
-      final chrome = LocalDebInfo(
-        id: 'google-chrome-stable',
-        packageInfo: const PackageKitPackageEvent(
-          info: PackageKitInfo.installed,
-          packageId: chromeId,
-          summary: 'The web browser from Google',
-        ),
-        hasDesktopEntry: true,
-      );
-
-      final container = createContainer(
-        overrides: [
-          localDebsProvider.overrideWith((ref) async => [chrome]),
-          localDebUpdatesModelProvider.overrideWith(LocalDebUpdatesModel.new),
-        ],
-      );
-
-      var installed = await container.read(installedAppsProvider.future);
-      expect(installed.map((a) => a.name), ['google-chrome-stable']);
-
-      await container
-          .read(installedAppsProvider.notifier)
-          .removeDeb('google-chrome-stable');
-
-      verify(mockPackageKit.remove(chromeId, allowDeps: true)).called(1);
-      installed = container.read(installedAppsProvider).value!;
-      expect(installed, isEmpty);
-    });
-
     test('a rebuild keeps a running removal and not the removed deb', () async {
       registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
-      const gimpId = PackageKitPackageId(name: 'gimp', version: '2.10');
-      const chrome = PackageKitPackageEvent(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(
-          name: 'google-chrome-stable',
-          version: '157.0',
-          data: 'manual:google_llc-stable-main',
-        ),
-        summary: 'The web browser from Google',
-      );
+      createMockAppstreamService(components: [gimpComponent()]);
       final removal = Completer<void>();
       final packageKit = createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: gimpId,
-            summary: 'GNU Image Manipulation Program',
-          ),
-          chrome,
-        ],
+        installedPackages: [gimpPackage],
         transactionId: 7,
         waitTransaction: removal.future,
       );
-      final files = Completer<Map<String, List<String>>>();
-      when(packageKit.getFiles(any)).thenAnswer((_) => files.future);
-
+      final emitMutation = stubMutationEvents(packageKit);
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
       container.listen(installedAppsProvider, (_, __) {});
-      await pumpEventQueue();
       await container.read(installedAppsProvider.future);
 
-      when(packageKit.activeMutations).thenReturn([
-        const PackageKitMutation(
-          transactionId: 7,
-          kind: PackageKitMutationKind.remove,
-          packageIds: [gimpId],
-        ),
-      ]);
+      when(packageKit.activeMutations).thenReturn([removalOf(gimpPackage)]);
       final removeDeb = container
           .read(installedAppsProvider.notifier)
           .removeDeb('gimp');
       await pumpEventQueue();
-      files.complete({
-        'google-chrome-stable': [
-          '/usr/share/applications/google-chrome.desktop',
-        ],
-      });
+      // Another transaction ending rebuilds the list mid-removal.
+      emitMutation(
+        const PackageKitMutation(
+          transactionId: 8,
+          kind: PackageKitMutationKind.installLocal,
+          packageIds: [],
+          outcome: PackageKitMutationOutcome.success,
+        ),
+      );
       await pumpEventQueue();
 
       var installed = await container.read(installedAppsProvider.future);
-      final gimp = installed.whereType<ManageDebData>().singleWhere(
-        (app) => app.id == 'gimp',
-      );
+      final gimp = installed.whereType<ManageDebData>().single;
       expect(gimp.debInfo.activeTransactionId, 7);
-      expect(installed.map((a) => a.name), contains('google-chrome-stable'));
 
       when(packageKit.activeMutations).thenReturn([]);
-      when(
-        packageKit.getInstalledPackages(),
-      ).thenAnswer((_) async => [chrome]);
+      when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
       removal.complete();
+      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
       await removeDeb;
       await pumpEventQueue();
 
       installed = await container.read(installedAppsProvider.future);
-      expect(installed.map((a) => a.name), ['google-chrome-stable']);
+      expect(installed, isEmpty);
     });
 
     test('removing a deb does not bring back an applied update', () async {
       registerMockSnapdService(installedSnaps: []);
       createMockAppstreamService(
         components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
+          gimpComponent(),
           createAppstreamComponent(
             id: 'inkscape',
             name: 'Inkscape',
@@ -1263,13 +1117,14 @@ void main() {
         name: 'inkscape',
         version: '1.1',
       );
+      const updatedInkscape = PackageKitPackageEvent(
+        info: PackageKitInfo.installed,
+        packageId: inkscapeUpdate,
+        summary: 'Vector graphics editor',
+      );
       final packageKit = createMockPackageKitService(
         installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
-            summary: 'GNU Image Manipulation Program',
-          ),
+          gimpPackage,
           const PackageKitPackageEvent(
             info: PackageKitInfo.installed,
             packageId: PackageKitPackageId(name: 'inkscape', version: '1.0'),
@@ -1284,6 +1139,10 @@ void main() {
           ),
         ],
       );
+      final emitMutation = stubMutationEvents(packageKit);
+      when(packageKit.waitTransaction(any)).thenAnswer((_) async {
+        emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
+      });
 
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
@@ -1293,19 +1152,17 @@ void main() {
       final updates = await container.read(localDebUpdatesModelProvider.future);
       expect(updates.map((d) => d.id), ['inkscape']);
 
+      when(
+        packageKit.getInstalledPackages(),
+      ).thenAnswer((_) async => [gimpPackage, updatedInkscape]);
+      when(packageKit.getUpdates()).thenAnswer((_) async => []);
       await container
           .read(localDebUpdatesModelProvider.notifier)
           .updateDeb('inkscape');
-      when(packageKit.getInstalledPackages()).thenAnswer(
-        (_) async => [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: inkscapeUpdate,
-            summary: 'Vector graphics editor',
-          ),
-        ],
-      );
-      when(packageKit.getUpdates()).thenAnswer((_) async => []);
+      await pumpEventQueue();
+      when(
+        packageKit.getInstalledPackages(),
+      ).thenAnswer((_) async => [updatedInkscape]);
       await container.read(installedAppsProvider.notifier).removeDeb('gimp');
       await pumpEventQueue();
 
@@ -1319,60 +1176,153 @@ void main() {
 
     test('a removal started elsewhere leaves Manage when it ends', () async {
       registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(
-        components: [
-          createAppstreamComponent(
-            id: 'gimp',
-            name: 'GIMP',
-            packageName: 'gimp',
-          ),
-        ],
-      );
-      const gimpId = PackageKitPackageId(name: 'gimp', version: '2.10');
+      createMockAppstreamService(components: [gimpComponent()]);
       final packageKit = createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: gimpId,
-            summary: 'GNU Image Manipulation Program',
-          ),
-        ],
+        installedPackages: [gimpPackage],
       );
-      final mutations = StreamController<PackageKitMutation>.broadcast();
-      addTearDown(mutations.close);
-      when(packageKit.mutationEvents).thenAnswer((_) => mutations.stream);
-      when(packageKit.activeMutations).thenReturn([
-        const PackageKitMutation(
-          transactionId: 7,
-          kind: PackageKitMutationKind.remove,
-          packageIds: [gimpId],
-        ),
-      ]);
+      final emitMutation = stubMutationEvents(packageKit);
+      when(packageKit.activeMutations).thenReturn([removalOf(gimpPackage)]);
 
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
       container.listen(installedAppsProvider, (_, __) {});
       var installed = await container.read(installedAppsProvider.future);
-      expect(
-        installed.whereType<ManageDebData>().single.debInfo.activeTransactionId,
-        7,
-      );
+      final gimp = installed.whereType<ManageDebData>().single.debInfo;
+      expect(gimp.activeTransactionId, 7);
+      expect(gimp.activeTransactionKind, PackageKitMutationKind.remove);
 
       when(packageKit.activeMutations).thenReturn([]);
       when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
-      mutations.add(
-        const PackageKitMutation(
-          transactionId: 7,
-          kind: PackageKitMutationKind.remove,
-          packageIds: [gimpId],
-          outcome: PackageKitMutationOutcome.success,
-        ),
-      );
+      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
       await pumpEventQueue();
 
       installed = await container.read(installedAppsProvider.future);
       expect(installed, isEmpty);
+    });
+
+    test('a change started after Manage loaded refreshes it', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [gimpPackage],
+      );
+      final emitMutation = stubMutationEvents(packageKit);
+
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, __) {});
+      expect(await container.read(installedAppsProvider.future), hasLength(1));
+
+      when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
+      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
+      await pumpEventQueue();
+
+      expect(await container.read(installedAppsProvider.future), isEmpty);
+    });
+
+    test('a cancelled transaction clears without reloading packages', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [gimpPackage],
+      );
+      final emitMutation = stubMutationEvents(packageKit);
+      when(packageKit.activeMutations).thenReturn([removalOf(gimpPackage)]);
+
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, __) {});
+      await container.read(installedAppsProvider.future);
+
+      // A cancelled transaction the list doesn't show changes nothing.
+      emitMutation(
+        const PackageKitMutation(
+          transactionId: 9,
+          kind: PackageKitMutationKind.remove,
+          packageIds: [],
+          outcome: PackageKitMutationOutcome.cancelled,
+        ),
+      );
+      await pumpEventQueue();
+      verify(packageKit.getDetails(any)).called(1);
+
+      when(packageKit.activeMutations).thenReturn([]);
+      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.cancelled));
+      await pumpEventQueue();
+
+      final installed = await container.read(installedAppsProvider.future);
+      final gimp = installed.whereType<ManageDebData>().single.debInfo;
+      expect(gimp.activeTransactionId, isNull);
+      verify(packageKit.getInstalledPackages()).called(1);
+      verify(packageKit.getUpdates()).called(1);
+    });
+
+    test('updateAll refreshes the lists once the batch ends', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      const gimpUpdate = PackageKitPackageId(name: 'gimp', version: '2.11');
+      final batch = Completer<void>();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [gimpPackage],
+        availableUpdates: [
+          const PackageKitPackageEvent(
+            info: PackageKitInfo.available,
+            packageId: gimpUpdate,
+            summary: 'GIMP update',
+          ),
+        ],
+        waitTransaction: batch.future,
+      );
+      final emitMutation = stubMutationEvents(packageKit);
+
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, __) {});
+      await container.read(installedAppsProvider.future);
+      final updates = await container.read(localDebUpdatesModelProvider.future);
+      expect(updates.map((d) => d.id), ['gimp']);
+
+      when(packageKit.getInstalledPackages()).thenAnswer(
+        (_) async => [
+          const PackageKitPackageEvent(
+            info: PackageKitInfo.installed,
+            packageId: gimpUpdate,
+            summary: 'GNU Image Manipulation Program',
+          ),
+        ],
+      );
+      when(packageKit.getUpdates()).thenAnswer((_) async => []);
+      final updateAll = container
+          .read(localDebUpdatesModelProvider.notifier)
+          .updateAll();
+      await pumpEventQueue();
+      emitMutation(
+        const PackageKitMutation(
+          transactionId: 0,
+          kind: PackageKitMutationKind.update,
+          packageIds: [gimpUpdate],
+          outcome: PackageKitMutationOutcome.success,
+        ),
+      );
+      await pumpEventQueue();
+      // Only the initial load: nothing is refetched mid-batch.
+      verify(packageKit.getInstalledPackages()).called(1);
+
+      batch.complete();
+      await updateAll;
+      await pumpEventQueue();
+
+      expect(
+        await container.read(localDebUpdatesModelProvider.future),
+        isEmpty,
+      );
+      final installed = await container.read(installedAppsProvider.future);
+      expect(installed.map((a) => a.version), ['2.11']);
+      verify(packageKit.getInstalledPackages()).called(1);
     });
 
     test('package type filter - deb only', () async {
@@ -1674,10 +1624,59 @@ void main() {
   });
 }
 
-/// Reads [localDebsProvider] once the third-party desktop apps are merged in.
-Future<List<LocalDebInfo>> readLocalDebs(ProviderContainer container) async {
-  container.listen(localDebsProvider, (_, __) {});
-  await container.read(desktopAppPackagesProvider.future);
-  await pumpEventQueue();
-  return container.read(localDebsProvider.future);
+/// Reads [thirdPartyDebsProvider], keeping it alive like the Manage page.
+Future<List<LocalDebInfo>> readThirdPartyDebs(ProviderContainer container) {
+  container.listen(thirdPartyDebsProvider, (_, __) {});
+  return container.read(thirdPartyDebsProvider.future);
+}
+
+const chromeId = PackageKitPackageId(
+  name: 'google-chrome-stable',
+  version: '157.0',
+  data: 'manual:google_llc-stable-main',
+);
+const chromePackage = PackageKitPackageEvent(
+  info: PackageKitInfo.installed,
+  packageId: chromeId,
+  summary: 'The web browser from Google',
+);
+const chromeUpdate = PackageKitPackageEvent(
+  info: PackageKitInfo.available,
+  packageId: PackageKitPackageId(
+    name: 'google-chrome-stable',
+    version: '158.0',
+  ),
+  summary: 'Chrome update',
+);
+const chromeFiles = {
+  'google-chrome-stable': ['/usr/share/applications/google-chrome.desktop'],
+};
+const gimpPackage = PackageKitPackageEvent(
+  info: PackageKitInfo.installed,
+  packageId: PackageKitPackageId(name: 'gimp', version: '2.10'),
+  summary: 'GNU Image Manipulation Program',
+);
+
+AppstreamComponent gimpComponent() =>
+    createAppstreamComponent(id: 'gimp', name: 'GIMP', packageName: 'gimp');
+
+/// Transaction 7 removing [package], running unless an [outcome] is given.
+PackageKitMutation removalOf(
+  PackageKitPackageEvent package, [
+  PackageKitMutationOutcome? outcome,
+]) => PackageKitMutation(
+  transactionId: 7,
+  kind: PackageKitMutationKind.remove,
+  packageIds: [package.packageId],
+  outcome: outcome,
+);
+
+/// Stubs [PackageKitService.mutationEvents] and returns a way to emit them.
+void Function(PackageKitMutation) stubMutationEvents(
+  MockPackageKitService packageKit,
+) {
+  final mutations = StreamController<PackageKitMutation>.broadcast();
+  addTearDown(mutations.close);
+  when(packageKit.mutationEvents).thenAnswer((_) => mutations.stream);
+  return mutations.add;
 }

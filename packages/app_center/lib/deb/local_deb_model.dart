@@ -129,9 +129,6 @@ class LocalDebModel extends _$LocalDebModel {
     } finally {
       _busy = false;
       ref.invalidateSelf();
-      // The Manage page lists the same packages.
-      ref.invalidate(installedPackagesProvider);
-      ref.invalidate(debsWithUpdatesProvider);
     }
   }
 

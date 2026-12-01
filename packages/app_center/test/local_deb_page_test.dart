@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:app_center/deb/deb.dart';
-import 'package:app_center/deb/local_deb_model.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
@@ -27,6 +26,11 @@ void main() {
     size: 42,
     url: 'url',
   );
+  const installedTestdeb = PackageKitPackageInfo(
+    info: PackageKitInfo.installed,
+    packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
+    summary: 'summary',
+  );
 
   setUp(createMockAppstreamService);
 
@@ -38,12 +42,7 @@ void main() {
     final packageKit = createMockPackageKitService(packageDetails: mockPackage);
     registerMockService<PackageKitService>(packageKit);
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     expect(find.text('testdeb'), findsOneWidget);
     expect(find.text('summary'), findsOneWidget);
@@ -58,20 +57,11 @@ void main() {
   testWidgets('installed package', (tester) async {
     final packageKit = createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
     );
     registerMockService<PackageKitService>(packageKit);
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     expect(find.button(tester.l10n.snapActionInstalledLabel), isDisabled);
     expect(find.button(tester.l10n.snapActionRemoveLabel), isEnabled);
@@ -88,20 +78,11 @@ void main() {
     final transactionCompleter = Completer();
     final packageKit = createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
       waitTransaction: transactionCompleter.future,
     );
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
     await tester.pump();
@@ -136,21 +117,12 @@ void main() {
     );
     createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
       waitTransaction: transactionCompleter.future,
       lastError: error,
     );
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
     await tester.pump();
@@ -169,22 +141,13 @@ void main() {
     final removeCompleter = Completer<int>();
     final packageKit = createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
     );
     when(
       packageKit.remove(any, allowDeps: anyNamed('allowDeps')),
     ).thenAnswer((_) => removeCompleter.future);
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
@@ -200,20 +163,11 @@ void main() {
     final transactionCompleter = Completer<void>();
     final packageKit = createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
       waitTransaction: transactionCompleter.future,
     );
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
     await tester.pump();
@@ -240,11 +194,7 @@ void main() {
   ) async {
     final packageKit = createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
       simulatedRemove: [
         const PackageKitPackageEvent(
           info: PackageKitInfo.removing,
@@ -254,12 +204,7 @@ void main() {
       ],
     );
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
     await tester.tapButton(tester.l10n.snapActionRemoveLabel);
     await tester.pumpAndSettle();
 
@@ -284,11 +229,7 @@ void main() {
     );
     createMockPackageKitService(
       packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
+      packageInfo: installedTestdeb,
     );
 
     await tester.pumpApp(
@@ -299,7 +240,7 @@ void main() {
         child: const LocalDebPage(path: '/path/to/package.deb'),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.button(tester.l10n.snapActionInstalledLabel), isDisabled);
     expect(find.button(tester.l10n.snapActionRemoveLabel), findsNothing);
@@ -315,12 +256,7 @@ void main() {
       packageKit.installLocal(any),
     ).thenAnswer((_) async => throw Exception('file was moved'));
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionInstallLabel);
     await tester.pumpAndSettle();
@@ -341,31 +277,6 @@ void main() {
     expect(find.button(tester.l10n.snapActionInstallLabel), isEnabled);
   });
 
-  test('uninstall refreshes the packages and updates for Manage', () async {
-    final packageKit = createMockPackageKitService(
-      packageDetails: mockPackage,
-      packageInfo: const PackageKitPackageInfo(
-        info: PackageKitInfo.installed,
-        packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
-        summary: 'summary',
-      ),
-    );
-    final container = createContainer();
-    container.listen(installedPackagesProvider, (_, __) {});
-    container.listen(debsWithUpdatesProvider, (_, __) {});
-    await container.read(installedPackagesProvider.future);
-    await container.read(debsWithUpdatesProvider.future);
-    const path = '/path/to/package.deb';
-    await container.read(localDebModelProvider(path: path).future);
-
-    await container.read(localDebModelProvider(path: path).notifier).remove();
-    await container.read(installedPackagesProvider.future);
-    await container.read(debsWithUpdatesProvider.future);
-
-    verify(packageKit.getInstalledPackages()).called(2);
-    verify(packageKit.getUpdates()).called(2);
-  });
-
   for (final installedVersion in ['0.9', '1.1']) {
     testWidgets('install local 1.0 over installed $installedVersion', (
       tester,
@@ -382,12 +293,7 @@ void main() {
         ),
       );
 
-      await tester.pumpApp(
-        (_) => const ProviderScope(
-          child: LocalDebPage(path: '/path/to/package.deb'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpLocalDebPage(tester);
 
       expect(find.button(tester.l10n.snapActionInstalledLabel), findsNothing);
       expect(find.button(tester.l10n.snapActionInstallLabel), isEnabled);
@@ -422,12 +328,7 @@ void main() {
         summary: 'summary',
       ),
     );
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpLocalDebPage(tester);
     expect(find.button(tester.l10n.snapActionInstallLabel), isEnabled);
     expect(find.button(tester.l10n.snapActionRemoveLabel), findsNothing);
     expect(
@@ -444,12 +345,7 @@ void main() {
     );
     registerMockService<PackageKitService>(packageKit);
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     await tester.tapButton(tester.l10n.snapActionInstallLabel);
     await tester.pump();
@@ -474,12 +370,7 @@ void main() {
     final packageKit = createMockPackageKitService(packageDetails: mockPackage);
     registerMockService<PackageKitService>(packageKit);
 
-    await tester.pumpApp(
-      (_) => const ProviderScope(
-        child: LocalDebPage(path: '/path/to/package.deb'),
-      ),
-    );
-    await tester.pump();
+    await pumpLocalDebPage(tester);
 
     final gesture = await tester.createGesture(
       kind: PointerDeviceKind.mouse,
@@ -497,4 +388,13 @@ void main() {
       SystemMouseCursors.click,
     );
   });
+}
+
+Future<void> pumpLocalDebPage(WidgetTester tester) async {
+  await tester.pumpApp(
+    (_) => const ProviderScope(
+      child: LocalDebPage(path: '/path/to/package.deb'),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

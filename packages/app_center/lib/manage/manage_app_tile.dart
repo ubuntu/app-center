@@ -55,7 +55,7 @@ class ManageAppTile extends ConsumerWidget {
         : null;
     // The deb details page is driven by the Appstream component.
     final canShowDetails = switch (app) {
-      ManageDebData(:final debInfo) => debInfo.component != null,
+      ManageDebData(:final debInfo) => debInfo.hasAppstreamEntry,
       ManageSnapData() => true,
     };
     final tileSemanticLabel = [

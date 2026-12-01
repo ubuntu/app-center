@@ -7,7 +7,8 @@ import 'package:app_center/manage/manage_app_actions.dart';
 import 'package:app_center/manage/manage_l10n.dart';
 import 'package:app_center/manage/quit_to_update_notice.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
-import 'package:app_center/packagekit/packagekit_transaction_progress_provider.dart';
+import 'package:app_center/manage/third_party_deb_providers.dart';
+import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/widgets/widgets.dart';
@@ -762,7 +763,7 @@ void main() {
     );
   });
 
-  testWidgets('deb without an AppStream entry is not clickable', (
+  testWidgets('third-party deb is listed in its own section, not clickable', (
     tester,
   ) async {
     final chrome = LocalDebInfo(
@@ -776,7 +777,6 @@ void main() {
         ),
         summary: 'The web browser from Google',
       ),
-      hasDesktopEntry: true,
     );
     final semantics = tester.ensureSemantics();
 
@@ -785,7 +785,8 @@ void main() {
         overrides: [
           launchProvider.overrideWith((_, __) => createMockSnapLauncher()),
           showLocalSystemAppsProvider.overrideWith((ref) => true),
-          localDebsProvider.overrideWith((ref) async => [chrome]),
+          localDebsProvider.overrideWith((ref) async => []),
+          thirdPartyDebsProvider.overrideWith((ref) async => [chrome]),
           localDebUpdatesModelProvider.overrideWith(LocalDebUpdatesModel.new),
           packageTypeFilterProvider.overrideWith((_) => PackageTypeFilter.deb),
         ],
@@ -794,6 +795,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text(tester.l10n.managePageThirdPartyLabel), findsOneWidget);
+    expect(find.text(tester.l10n.managePageDebUpdatesMessage), findsOneWidget);
     final tile = find.snapTile('google-chrome-stable');
     expect(tile, findsOneWidget);
     expect(
@@ -828,6 +831,50 @@ void main() {
     expect(tile, findsOneWidget);
 
     semantics.dispose();
+  });
+
+  testWidgets('third-party section uninstalls through PackageKit', (
+    tester,
+  ) async {
+    const chromeId = PackageKitPackageId(
+      name: 'google-chrome-stable',
+      version: '157.0',
+      data: 'manual:google_llc-stable-main',
+    );
+    final chrome = LocalDebInfo(
+      id: 'google-chrome-stable',
+      packageInfo: const PackageKitPackageEvent(
+        info: PackageKitInfo.installed,
+        packageId: chromeId,
+        summary: 'The web browser from Google',
+      ),
+    );
+    final packageKit = createMockPackageKitService();
+
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          launchProvider.overrideWith((_, __) => createMockSnapLauncher()),
+          currentDesktopsProvider.overrideWithValue(['GNOME']),
+          localDebsProvider.overrideWith((ref) async => []),
+          thirdPartyDebsProvider.overrideWith((ref) async => [chrome]),
+          localDebUpdatesModelProvider.overrideWith(LocalDebUpdatesModel.new),
+        ],
+        child: const ManagePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final uninstall = find.descendant(
+      of: find.snapTile('google-chrome-stable'),
+      matching: find.text(tester.l10n.snapActionRemoveLabel),
+    );
+    await tester.ensureVisible(uninstall);
+    await tester.pumpAndSettle();
+    await tester.tap(uninstall);
+    await tester.pumpAndSettle();
+
+    verify(packageKit.remove(chromeId, allowDeps: true)).called(1);
   });
 
   testWidgets('mixed snap and deb updates shown', (tester) async {
@@ -1001,6 +1048,38 @@ void main() {
 
     expect(find.bySemanticsLabel(cancelLabel), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('deb update tile names a removal started elsewhere', (
+    tester,
+  ) async {
+    final activeDeb = createLocalDebInfo(
+      id: 'gimp',
+      name: 'GIMP',
+      packageName: 'gimp',
+      version: '2.10',
+      updatePackageId: const PackageKitPackageId(name: 'gimp', version: '2.11'),
+      activeTransactionId: 42,
+    ).copyWith(activeTransactionKind: PackageKitMutationKind.remove);
+
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          currentDesktopsProvider.overrideWithValue(['GNOME']),
+          packageKitTransactionProgressProvider.overrideWithBuild(
+            (ref, transactionId) => 0.25,
+          ),
+        ],
+        child: ManageAppActions(
+          app: ManageAppData.localDeb(debInfo: activeDeb),
+          showOnlyUpdate: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(tester.l10n.snapActionRemovingLabel), findsOneWidget);
+    expect(find.text(tester.l10n.snapActionUpdatingLabel), findsNothing);
   });
 
   testWidgets('update all triggers both snap refresh and deb update', (

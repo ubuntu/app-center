@@ -1,9 +1,8 @@
 import 'package:app_center/appstream/appstream.dart';
-import 'package:app_center/manage/logger.dart';
+import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -18,23 +17,23 @@ part 'local_deb_providers.g.dart';
 /// avoiding the per-package API calls that the deb model would require.
 ///
 /// Combines data from multiple sources:
-/// - [component]: Appstream metadata (name, icon, description)
-/// - [hasDesktopEntry]: Whether a package without Appstream metadata still
-///   ships a desktop entry (e.g. third-party debs)
+/// - [component]: Appstream metadata (name, icon, description), null for
+///   third-party debs
 /// - [packageInfo]: PackageKit package info (version, architecture)
 /// - [details]: PackageKit details (size, description) - fetched separately
 /// - [updateVersion]: Available update version, if any
-/// - [activeTransactionId]: Tracks ongoing install/remove/update operations
+/// - [activeTransactionId] and [activeTransactionKind]: Track an ongoing
+///   install/remove/update operation
 @freezed
 abstract class LocalDebInfo with _$LocalDebInfo {
   factory LocalDebInfo({
     required String id,
     required PackageKitPackageEvent packageInfo,
     AppstreamComponent? component,
-    @Default(false) bool hasDesktopEntry,
     PackageKitPackageId? updatePackageId,
     PackageKitDetailsEvent? details,
     int? activeTransactionId,
+    PackageKitMutationKind? activeTransactionKind,
   }) = _LocalDebInfo;
 
   const LocalDebInfo._();
@@ -68,137 +67,91 @@ abstract class LocalDebInfo with _$LocalDebInfo {
   }
 }
 
-// Package ID data is `<auto|manual>:<origin>`, e.g. `manual:local`.
-// Ubuntu origins are skipped so they can't bypass the compulsory check.
-bool _isManualThirdPartyInstall(PackageKitPackageId id) {
-  const prefix = 'manual:';
-  return id.data.startsWith(prefix) &&
-      !id.data.substring(prefix.length).startsWith('ubuntu');
-}
-
-bool _hasInstallReason(PackageKitPackageId id) =>
-    id.data.startsWith('manual:') || id.data.startsWith('auto:');
-
-// Must stay a path check: the confined snap can't read the host's files.
-bool _isDesktopEntry(String path) =>
-    path.startsWith('/usr/share/applications/') && path.endsWith('.desktop');
-
-/// Whether a package (by name and version) ships a desktop entry. File lists
-/// only change with the version, so lookups are kept for the app's lifetime.
-@Riverpod(keepAlive: true)
-Map<(String, String), bool> desktopEntryCache(Ref ref) => {};
-
-/// Returns the names of manually installed third-party packages that have no
-/// Appstream component but ship a desktop entry, e.g. Google Chrome.
+/// Returns all installed packages from PackageKit.
 @riverpod
-Future<Set<String>> desktopAppPackages(Ref ref) async {
-  // Watch before awaiting: callers that only `read` this provider let it
-  // dispose mid-flight, and `ref` can't be used after that.
-  final installedFuture = ref.watch(installedPackagesProvider.future);
-  final componentsFuture = ref.watch(componentsByPackageProvider.future);
-  final cache = ref.watch(desktopEntryCacheProvider);
-  final installed = await installedFuture;
-  final componentsByPkg = await componentsFuture;
-
-  if (installed.isNotEmpty &&
-      !installed.any((pkg) => _hasInstallReason(pkg.packageId))) {
-    log.warning(
-      'No installed package ID has a manual:/auto: prefix, '
-      'third-party debs are not listed',
-    );
-  }
-
-  (String, String) key(PackageKitPackageId id) => (id.name, id.version);
-  final candidates = installed
-      .map((pkg) => pkg.packageId)
-      .where(
-        (id) =>
-            _isManualThirdPartyInstall(id) &&
-            !componentsByPkg.containsKey(id.name),
-      )
-      .toList();
-  final unknown = candidates
-      .where((id) => !cache.containsKey(key(id)))
-      .toList();
-  if (unknown.isNotEmpty) {
-    try {
-      final files = await getService<PackageKitService>().getFiles(unknown);
-      for (final id in unknown) {
-        cache[key(id)] = files[id.name]?.any(_isDesktopEntry) ?? false;
-      }
-    } on Exception catch (e) {
-      log.warning('Could not list files of installed packages: $e');
-    }
-  }
-  return {
-    for (final id in candidates)
-      if (cache[key(id)] ?? false) id.name,
-  };
+Future<List<PackageKitPackageEvent>> installedPackages(Ref ref) async {
+  final packageKit = getService<PackageKitService>();
+  await packageKit.activateService();
+  if (!packageKit.isAvailable) return [];
+  return packageKit.getInstalledPackages();
 }
 
-/// Aggregates installed deb packages, filtered to those with Appstream entries
-/// or, for manually installed third-party debs, a desktop entry.
+/// Returns a map of package name -> update package ID.
+@riverpod
+Future<Map<String, PackageKitPackageId>> debsWithUpdates(Ref ref) async {
+  final packageKit = getService<PackageKitService>();
+  await packageKit.activateService();
+  if (!packageKit.isAvailable) return {};
+  final updates = await packageKit.getUpdates();
+  return {for (final u in updates) u.packageId.name: u.packageId};
+}
+
+/// Whether the end of [mutation] should reload [installedPackagesProvider]
+/// and [debsWithUpdatesProvider]. A cancelled transaction changed nothing,
+/// and [LocalDebUpdatesModel.updateAll] reloads once its batch is done.
+bool reloadsInstalledPackages(Ref ref, PackageKitMutation mutation) =>
+    mutation.isTerminal &&
+    mutation.outcome != PackageKitMutationOutcome.cancelled &&
+    ref.read(currentlyUpdatingAllDebsProvider).isEmpty;
+
+/// Aggregates installed deb packages, filtered to only those with Appstream
+/// entries. Third-party debs are listed separately, see
+/// `thirdPartyDebsProvider`.
 ///
 /// Combines data from:
 /// 1. [installedPackagesProvider] - all installed packages
-/// 2. [componentsByPackageProvider] - packages with Appstream entries
-/// 3. [desktopAppPackagesProvider] - packages without Appstream entries that
-///    ship a desktop entry; merged in once known, so it never delays the list
-/// 4. [debsWithUpdatesProvider] - update version info
-/// 5. PackageKit details - size and description
+/// 2. [componentsByPackageProvider] - filters to packages with Appstream entries
+/// 3. [debsWithUpdatesProvider] - update version info
+/// 4. PackageKit details - size and description
+///
+/// Refreshes when any PackageKit transaction ends, wherever in App Center it
+/// was started.
 @riverpod
 Future<List<LocalDebInfo>> localDebs(Ref ref) async {
   final packageKit = getService<PackageKitService>();
-  // Watch before awaiting: desktop apps arriving rebuilds this mid-flight.
-  final desktopApps =
-      ref.watch(desktopAppPackagesProvider.select((s) => s.value)) ??
-      const <String>{};
+  var debs = const <LocalDebInfo>[];
+  // Subscribe before awaiting so a transaction ending mid-build isn't missed.
+  final subscription = packageKit.mutationEvents
+      .where((m) => m.isTerminal)
+      .listen((m) {
+        if (reloadsInstalledPackages(ref, m)) {
+          ref.invalidate(installedPackagesProvider);
+          ref.invalidate(debsWithUpdatesProvider);
+        } else if (debs.any((d) => d.activeTransactionId == m.transactionId)) {
+          // Nothing changed, but the list still shows the transaction.
+          ref.invalidateSelf();
+        }
+      });
+  ref.onDispose(subscription.cancel);
   final installedFuture = ref.watch(installedPackagesProvider.future);
   final componentsFuture = ref.watch(componentsByPackageProvider.future);
   final updatesFuture = ref.watch(debsWithUpdatesProvider.future);
-  // Transactions started elsewhere don't refresh this list when they end.
-  final shownTransactions = <int>{};
-  final subscription = packageKit.mutationEvents
-      .where((m) => m.isTerminal && shownTransactions.contains(m.transactionId))
-      .listen((_) {
-        ref.invalidate(installedPackagesProvider);
-        ref.invalidate(debsWithUpdatesProvider);
-      });
-  ref.onDispose(subscription.cancel);
   final installed = await installedFuture;
   final componentsByPkg = await componentsFuture;
   final updatesMap = await updatesFuture;
 
   final guiPackages = installed
-      .where(
-        (pkg) =>
-            componentsByPkg.containsKey(pkg.packageId.name) ||
-            desktopApps.contains(pkg.packageId.name),
-      )
+      .where((pkg) => componentsByPkg.containsKey(pkg.packageId.name))
       .toList();
-
-  final details = guiPackages.isEmpty
-      ? const <String, PackageKitDetailsEvent>{}
-      : await packageKit.getDetails(
-          guiPackages.map((p) => p.packageId).toList(),
-        );
+  final details = await packageKit.getDetails(
+    guiPackages.map((p) => p.packageId).toList(),
+  );
   // A rebuild mid-transaction must keep the progress and Cancel controls.
   final activeMutations = packageKit.activeMutations;
-  shownTransactions.addAll(activeMutations.map((m) => m.transactionId));
 
-  return guiPackages.map((pkg) {
+  debs = guiPackages.map((pkg) {
     final name = pkg.packageId.name;
-    final component = componentsByPkg[name];
+    final component = componentsByPkg[name]!;
+    final mutation = activeMutations.firstWhereOrNull((m) => m.affects(name));
     return LocalDebInfo(
-      id: component?.id ?? name,
+      id: component.id,
       packageInfo: pkg,
       component: component,
-      hasDesktopEntry: desktopApps.contains(name),
       details: details[name],
       updatePackageId: updatesMap[name],
-      activeTransactionId: activeMutations
-          .firstWhereOrNull((m) => m.affects(name))
-          ?.transactionId,
+      activeTransactionId: mutation?.transactionId,
+      activeTransactionKind: mutation?.kind,
     );
   }).toList();
+  return debs;
 }

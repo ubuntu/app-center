@@ -8,6 +8,7 @@ import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/quit_to_update_notice.dart';
+import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/packagekit/packagekit_remove_dialog.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
@@ -156,8 +157,9 @@ class ManageAppActions extends ConsumerWidget {
   /// Builds deb action buttons. Shows a progress indicator with a cancel button
   /// when a PackageKit transaction is active, or update/remove buttons otherwise.
   ///
-  /// Cancel and update/remove are routed to [LocalDebUpdatesModel] (updates section)
-  /// or [InstalledApps] (installed section) depending on [showOnlyUpdate].
+  /// Cancel and update/remove are routed to [LocalDebUpdatesModel] (updates
+  /// section), [InstalledApps] (installed section) or the third-party deb
+  /// actions (third-party section).
   Widget _buildDebActions(
     BuildContext context,
     WidgetRef ref,
@@ -171,14 +173,25 @@ class ManageAppActions extends ConsumerWidget {
       final progress = ref.watch(
         packageKitTransactionProgressProvider(debInfo.activeTransactionId),
       );
-      final statusLabel = showOnlyUpdate
-          ? l10n.snapActionUpdatingLabel
-          : l10n.snapActionRemovingLabel;
+      // A transaction started elsewhere can be of any kind, e.g. removing a
+      // deb that has an update.
+      final statusLabel = switch (debInfo.activeTransactionKind) {
+        PackageKitMutationKind.install ||
+        PackageKitMutationKind.installLocal => l10n.snapActionInstallingLabel,
+        PackageKitMutationKind.update => l10n.snapActionUpdatingLabel,
+        PackageKitMutationKind.remove => l10n.snapActionRemovingLabel,
+        null =>
+          showOnlyUpdate
+              ? l10n.snapActionUpdatingLabel
+              : l10n.snapActionRemovingLabel,
+      };
       void cancelCallback() {
         if (showOnlyUpdate) {
           ref
               .read(localDebUpdatesModelProvider.notifier)
               .cancelTransaction(debInfo.id);
+        } else if (!debInfo.hasAppstreamEntry) {
+          unawaited(cancelThirdPartyDebTransaction(debInfo));
         } else {
           ref
               .read(installedAppsProvider.notifier)
@@ -254,7 +267,13 @@ class ManageAppActions extends ConsumerWidget {
       appName: app.name,
       packageIds: [debInfo.packageInfo.packageId],
     );
-    if (confirmed) await notifier.removeDeb(debInfo.id);
+    if (!confirmed) return;
+    // Third-party debs have their own section, see thirdPartyDebsProvider.
+    if (debInfo.hasAppstreamEntry) {
+      await notifier.removeDeb(debInfo.id);
+    } else {
+      await removeThirdPartyDeb(debInfo);
+    }
   }
 }
 

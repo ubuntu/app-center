@@ -37,6 +37,29 @@ final appSortOrderProvider = StateProvider<AppSortOrder>(
   (_) => AppSortOrder.alphabeticalAsc,
 );
 
+/// Applies the Manage search text, package type, system app visibility and
+/// sort order to [apps].
+List<ManageAppData> filterManageApps(
+  Iterable<ManageAppData> apps, {
+  required String filter,
+  required bool showSystemApps,
+  required AppSortOrder sortOrder,
+  required PackageTypeFilter packageType,
+}) {
+  final query = filter.toLowerCase();
+  return apps
+      .where((app) => query.isEmpty || app.name.toLowerCase().contains(query))
+      .where(
+        (app) => switch (packageType) {
+          PackageTypeFilter.all => true,
+          PackageTypeFilter.snap => app is ManageSnapData,
+          PackageTypeFilter.deb => app is ManageDebData,
+        },
+      )
+      .where((app) => showSystemApps || app.isLaunchable)
+      .sortedApps(sortOrder);
+}
+
 /// Combines snap and deb updates into a single sorted list of apps with
 /// pending updates, used to populate the "Updates" section of the manage page.
 @riverpod
@@ -112,24 +135,13 @@ class InstalledApps extends _$InstalledApps {
   /// and sort order.
   /// When [updateState] is true, also pushes the result to the provider state.
   List<ManageAppData> _applyFilters({bool updateState = true}) {
-    final filter = ref.read(localSnapFilterProvider).toLowerCase();
-    final showSystemApps = ref.read(showLocalSystemAppsProvider);
-    final sortOrder = ref.read(appSortOrderProvider);
-    final packageType = ref.read(packageTypeFilterProvider);
-
-    final filtered = _allApps
-        .where(
-          (app) => filter.isEmpty || app.name.toLowerCase().contains(filter),
-        )
-        .where(
-          (app) => switch (packageType) {
-            PackageTypeFilter.all => true,
-            PackageTypeFilter.snap => app is ManageSnapData,
-            PackageTypeFilter.deb => app is ManageDebData,
-          },
-        )
-        .where((app) => showSystemApps || app.isLaunchable)
-        .sortedApps(sortOrder);
+    final filtered = filterManageApps(
+      _allApps,
+      filter: ref.read(localSnapFilterProvider),
+      showSystemApps: ref.read(showLocalSystemAppsProvider),
+      sortOrder: ref.read(appSortOrderProvider),
+      packageType: ref.read(packageTypeFilterProvider),
+    );
 
     if (updateState) {
       state = AsyncData(filtered);
@@ -166,10 +178,6 @@ class InstalledApps extends _$InstalledApps {
       await _packageKit.waitTransaction(transactionId);
       log.info('Remove transaction completed: $transactionId for $debId');
       _removeDebFromList(debId);
-      // Otherwise a later rebuild brings back the removed deb or an applied
-      // update.
-      ref.invalidate(installedPackagesProvider);
-      ref.invalidate(debsWithUpdatesProvider);
     } finally {
       // Always clear the transaction state, even if cancelled or failed
       _updateDebTransactionId(debId, null);
@@ -192,13 +200,18 @@ class InstalledApps extends _$InstalledApps {
     _applyFilters();
   }
 
-  /// Updates the active transaction ID for a deb in [_allApps] and re-applies
-  /// filters, used to track which PackageKit transaction is running.
+  /// Updates the active transaction for a deb in [_allApps] and re-applies
+  /// filters, used to track which PackageKit removal is running.
   void _updateDebTransactionId(String debId, int? transactionId) {
     _allApps = _allApps.map((app) {
       if (app.id == debId && app is ManageDebData) {
         return ManageAppData.localDeb(
-          debInfo: app.debInfo.copyWith(activeTransactionId: transactionId),
+          debInfo: app.debInfo.copyWith(
+            activeTransactionId: transactionId,
+            activeTransactionKind: transactionId == null
+                ? null
+                : PackageKitMutationKind.remove,
+          ),
         );
       }
       return app;
