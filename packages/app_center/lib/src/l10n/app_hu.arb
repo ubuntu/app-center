@@ -632,5 +632,7 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "appDetailsPackageNameLabel": "Csomag neve",
+    "appDetailsPackageDetailsLabel": "Csomag részletei"
 }

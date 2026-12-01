@@ -1,1 +1,623 @@
-{}
+{
+    "appCenterLabel": "Центар за апликации",
+    "appstreamSearchGreylist": "апликација;апликации;пакет;пакети;програма;програми;алатка;алатки;app;application;package;program;programme;suite;tool",
+    "snapPageChannelLabel": "Канал",
+    "snapPageConfinementLabel": "Дозволи",
+    "snapPageContactPublisherLabel": "Контактирај со {publisher}",
+    "@snapPageContactPublisherLabel": {
+        "placeholders": {
+            "publisher": {
+                "type": "String"
+            }
+        }
+    },
+    "snapPageDeveloperWebsiteLabel": "Веб-страница на развивачот",
+    "snapPageDownloadSizeLabel": "Големина за преземање",
+    "snapPageSizeLabel": "Големина",
+    "snapPageLicenseLabel": "Лиценца",
+    "snapPageLinksLabel": "Врски",
+    "snapPagePublisherLabel": "Издавач",
+    "snapPagePublishedLabel": "Последно ажурирање",
+    "snapPageSummaryLabel": "Краток опис",
+    "snapPageVersionLabel": "Верзија",
+    "snapPageShareLinkCopiedMessage": "Врската е копирана во таблата со исечоци",
+    "explorePageLabel": "Истражи",
+    "explorePageCategoriesLabel": "Категории",
+    "managePageOwnUpdateAvailable": "Достапно е ажурирање за Центарот за апликации",
+    "managePageQuitToUpdate": "Излези за да се ажурира",
+    "managePageOwnUpdateDescription": "Кога ќе ја затворите апликацијата, таа автоматски ќе се ажурира.",
+    "managePageOwnUpdateQuitButton": "Излези за да се ажурира",
+    "managePageCheckForUpdates": "Провери дали има ажурирања",
+    "managePageCheckingForUpdates": "Проверувам дали има ажурирања",
+    "managePageNoInternet": "Серверот не е достапен, проверете ја интернет врската или обидете се повторно подоцна.",
+    "managePageDescription": "Проверете дали има ажурирања, ажурирајте ги апликациите и управувајте со состојбата на сите ваши апликации.",
+    "managePageDebUpdatesMessage": "Ажурирањата на Debian пакетите ги врши Software Updater.",
+    "managePageInstalledAndUpdatedLabel": "Инсталирани апликации",
+    "managePageInstallingLabel": "Се инсталира ({n})",
+    "@managePageInstallingLabel": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageLabel": "Управувај",
+    "managePageTitle": "Управување со инсталирани snap пакети",
+    "managePageNoUpdatesAvailableDescription": "Нема достапни ажурирања. Сите апликации се ажурни.",
+    "managePageSearchFieldSearchHint": "Барај инсталирани апликации",
+    "managePageShowDetailsLabel": "Прикажи детали",
+    "managePageShowSystemSnapsLabel": "Прикажи системски snap пакети",
+    "managePageUpdateAllLabel": "Ажурирај сè",
+    "managePageUpdatedDaysAgo": "Ажурирано пред {n, plural, =1{{n} ден} other{{n} дена}}",
+    "@managePageUpdatedDaysAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatedWeeksAgo": "Ажурирано пред {n, plural, =1{{n} недела} other{{n} недели}}",
+    "@managePageUpdatedWeeksAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatedMonthsAgo": "Ажурирано пред {n, plural, =1{{n} месец} other{{n} месеци}}",
+    "@managePageUpdatedMonthsAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatedYearsAgo": "Ажурирано пред {n, plural, =1{{n} година} other{{n} години}}",
+    "@managePageUpdatedYearsAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatesAvailable": "Достапни ажурирања ({n})",
+    "@managePageUpdatesAvailable": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatesFailed": "{n, plural, =1{Едно ажурирање не успеа} other{{n} ажурирања не успеаја}}",
+    "@managePageUpdatesFailed": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "managePageUpdatesFailedBody": "Не можевме да ги ажурираме овие апликации бидејќи моментално работат.\n\n{snapList}\nКога ќе ги затворите апликациите, тие автоматски ќе се ажурираат.",
+    "productivityPageLabel": "Продуктивност",
+    "developmentPageLabel": "Развој",
+    "gamesPageLabel": "Игри",
+    "gamesPageTitle": "Игри",
+    "gamesPageTop": "Најдобро оценети",
+    "gamesPageFeatured": "Издвоени наслови",
+    "gamesPageBundles": "Пакети апликации",
+    "unknownPublisher": "Непознат издавач",
+    "searchFieldDebSection": "Debian пакети",
+    "searchFieldSearchHint": "Барај апликации",
+    "searchFieldSearchForLabel": "Види ги сите резултати за „{query}“",
+    "@searchFieldSearchForLabel": {
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "searchFieldSnapSection": "Snap пакети",
+    "searchPageFilterByLabel": "Филтрирај по",
+    "searchPageNoResults": "Нема резултати за „{query}“",
+    "@searchPageNoResults": {
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "searchPageNoResultsHint": "Обидете се со различни или поопшти клучни зборови",
+    "searchPageNoResultsCategory": "За жал, не најдовме ниту еден пакет во оваа категорија",
+    "searchPageNoResultsCategoryHint": "Обидете се со друга категорија или со поопшти клучни зборови",
+    "searchPageSortByLabel": "Подреди по",
+    "searchPageRelevanceLabel": "Релевантност",
+    "searchPageTitle": "Резултати за „{query}“",
+    "@searchPageTitle": {
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "aboutPageLabel": "За",
+    "aboutPageVersionLabel": "Верзија {version}",
+    "@aboutPageVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "aboutPageContributorTitle": "Дизајн и развој:",
+    "aboutPageCommunityTitle": "Станете дел од заедницата:",
+    "aboutPageContributeLabel": "Придонесете или пријавете грешка",
+    "aboutPageGitHubLabel": "Најдете нè на GitHub",
+    "aboutPagePublishLabel": "Објавете во Snap Store",
+    "aboutPageLearnMoreLabel": "Дознај повеќе",
+    "packageFormatDebLabel": "Debian пакети",
+    "packageFormatSnapLabel": "Snap пакети",
+    "snapActionCancelLabel": "Откажи",
+    "snapActionInstallLabel": "Инсталирај",
+    "snapActionInstalledLabel": "Инсталирано",
+    "snapActionInstallingLabel": "Се инсталира",
+    "snapActionOpenLabel": "Отвори",
+    "snapActionRemoveLabel": "Деинсталирај",
+    "snapActionRemovingLabel": "Се деинсталира",
+    "snapActionSwitchChannelLabel": "Промени канал",
+    "snapActionUpdateLabel": "Ажурирај",
+    "snapCategoryAll": "Сите категории",
+    "snapActionUpdatingLabel": "Се ажурира",
+    "snapCategoryArtAndDesign": "Уметност и дизајн",
+    "snapCategoryArtAndDesignButtonLabel": "Почнете да создавате",
+    "snapCategoryArtAndDesignSlogan": "Од првата скица до последниот допир, истражете апликации за уметност и дизајн.",
+    "snapCategoryBooksAndReference": "Книги и референци",
+    "snapCategoryDefaultButtonLabel": "Откријте повеќе",
+    "snapCategoryDevelopment": "Развој",
+    "snapCategoryDevelopmentSlogan": "Неопходни snap пакети за развивачи",
+    "snapCategoryDevicesAndIot": "Уреди и IoT",
+    "snapCategoryEducation": "Образование",
+    "snapCategoryEntertainment": "Забава",
+    "snapCategoryFeatured": "Издвоено",
+    "snapCategoryFeaturedSlogan": "Издвоени snap пакети",
+    "snapCategoryFinance": "Финансии",
+    "snapCategoryGames": "Игри",
+    "snapCategoryGamesSlogan": "Сè за вашата вечер со игри",
+    "snapCategoryGameDev": "Развој на игри",
+    "snapCategoryGameDevSlogan": "Развој на игри",
+    "snapCategoryGameEmulators": "Емулатори",
+    "snapCategoryGameEmulatorsSlogan": "Емулатори",
+    "snapCategoryGnomeGames": "GNOME игри",
+    "snapCategoryGnomeGamesSlogan": "Збирка игри на GNOME",
+    "snapCategoryKdeGames": "KDE игри",
+    "snapCategoryKdeGamesSlogan": "Збирка игри на KDE",
+    "snapCategoryGameLaunchers": "Стартувачи на игри",
+    "snapCategoryGameLaunchersSlogan": "Стартувачи на игри",
+    "snapCategoryGameContentCreation": "Создавање содржини",
+    "snapCategoryGameContentCreationSlogan": "Создавање содржини",
+    "snapCategoryHealthAndFitness": "Здравје и фитнес",
+    "snapCategoryMusicAndAudio": "Музика и аудио",
+    "snapCategoryNewsAndWeather": "Вести и време",
+    "snapCategoryPersonalisation": "Персонализација",
+    "snapCategoryPhotoAndVideo": "Фото и видео",
+    "snapCategoryProductivity": "Продуктивност",
+    "snapCategoryProductivityButtonLabel": "Откријте ја збирката за продуктивност",
+    "snapCategoryProductivitySlogan": "Прецртајте една ставка од листата задачи",
+    "snapCategoryScience": "Наука",
+    "snapCategorySecurity": "Безбедност",
+    "snapCategoryServerAndCloud": "Сервер и облак",
+    "snapCategorySocial": "Социјални мрежи",
+    "snapCategoryUbuntuDesktop": "Ubuntu Desktop",
+    "snapCategoryUbuntuDesktopSlogan": "Добар почеток за вашата работна површина",
+    "snapCategoryUtilities": "Алатки",
+    "snapSortOrderAlphabeticalAsc": "Азбучно (А до Ш)",
+    "snapSortOrderAlphabeticalDesc": "Азбучно (Ш до А)",
+    "snapSortOrderDownloadSizeAsc": "Големина (од најмала до најголема)",
+    "snapSortOrderDownloadSizeDesc": "Големина (од најголема до најмала)",
+    "snapSortOrderInstalledSizeAsc": "Големина (од најмала до најголема)",
+    "snapSortOrderInstalledSizeDesc": "Големина (од најголема до најмала)",
+    "snapSortOrderInstalledDateAsc": "Најдавно ажурирани",
+    "snapSortOrderInstalledDateDesc": "Најскорешно ажурирани",
+    "snapSortOrderRelevance": "Релевантност",
+    "snapRatingsBandVeryGood": "Многу добро",
+    "snapRatingsBandGood": "Добро",
+    "snapRatingsBandNeutral": "Неутрално",
+    "snapRatingsBandPoor": "Лошо",
+    "snapRatingsBandVeryPoor": "Многу лошо",
+    "snapRatingsBandInsufficientVotes": "Недоволно гласови",
+    "snapRatingsVotes": "Гласови: {n}",
+    "@snapRatingsVotes": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "snapReportLabel": "Пријави {snapName}",
+    "@snapReportLabel": {
+        "placeholders": {
+            "snapName": {
+                "type": "String"
+            }
+        }
+    },
+    "snapReportSelectReportReasonLabel": "Изберете причина за пријавување на овој snap",
+    "snapReportSelectAnOptionLabel": "Изберете опција",
+    "snapReportOptionCopyrightViolation": "Повреда на авторско право или заштитен знак",
+    "snapReportOptionStoreViolation": "Повреда на условите за користење на Snap Store",
+    "snapReportDetailsLabel": "Наведете подетална причина за пријавата",
+    "snapReportOptionalEmailAddressLabel": "Ваша е-пошта (по избор)",
+    "snapReportCancelButtonLabel": "Откажи",
+    "snapReportSubmitButtonLabel": "Поднеси пријава",
+    "snapReportEnterValidEmailError": "Внесете важечка адреса на е-пошта",
+    "snapReportDetailsHint": "Коментар...",
+    "snapReportPrivacyAgreementLabel": "Со поднесувањето на овој формулар потврдувам дека ги прочитав и се согласувам со ",
+    "snapReportPrivacyAgreementCanonicalPrivacyNotice": "Известувањето за приватност на Canonical ",
+    "snapReportPrivacyAgreementAndLabel": "и ",
+    "snapReportPrivacyAgreementPrivacyPolicy": "Политиката за приватност",
+    "debPageErrorNoPackageInfo": "Не се пронајдени информации за пакетот",
+    "externalResources": "Дополнителни ресурси",
+    "externalResourcesButtonLabel": "Откријте повеќе",
+    "allGamesButtonLabel": "Сите игри",
+    "externalResourcesDisclaimer": "Напомена: Ова се надворешни алатки. Canonical не е нивен сопственик ниту ги дистрибуира.",
+    "openInBrowser": "Отвори во прелистувач",
+    "installAll": "Инсталирај сè",
+    "localDebWarningTitle": "Потенцијално небезбедно",
+    "localDebWarningBody": "Овој пакет е од трета страна. Инсталирањето пакети надвор од Центарот за апликации може да го зголеми ризикот за вашиот систем и личните податоци. Пред да продолжите, проверете дали му верувате на изворот.",
+    "localDebLearnMore": "Дознај повеќе за пакетите од трети страни",
+    "localDebDialogMessage": "Овој пакет е од трета страна и може да го загрози вашиот систем и личните податоци.",
+    "localDebDialogConfirmation": "Дали сигурно сакате да го инсталирате?",
+    "snapdExceptionRunningApps": "Не можевме да го ажурираме {snapName} бидејќи моментално работи.",
+    "@snapdExceptionRunningApps": {
+        "placeholders": {
+            "snapName": {
+                "type": "String"
+            }
+        }
+    },
+    "errorViewCheckStatusLabel": "Провери статус",
+    "errorViewNetworkErrorTitle": "Поврзете се на интернет",
+    "errorViewNetworkErrorDescription": "Без интернет врска не можеме да ја вчитаме содржината во Центарот за апликации.",
+    "errorViewNetworkErrorAction": "Проверете ја врската и обидете се повторно.",
+    "errorViewServerErrorDescription": "Ни е жал, моментално имаме проблеми со Центарот за апликации.",
+    "errorViewServerErrorAction": "Проверете го статусот за новости или обидете се повторно подоцна.",
+    "errorViewUnknownErrorTitle": "Нешто тргна наопаку",
+    "errorViewUnknownErrorDescription": "Ни е жал, но не знаеме која е грешката.",
+    "errorViewUnknownErrorAction": "Можете да се обидете повторно сега, да го проверите статусот за новости или да се обидете подоцна.",
+    "managePageDocumentationLinkLabel": "Дознајте во документацијата како се управува со Debian пакети.",
+    "debPageDocumentationLinkLabel": "Дознај повеќе за управувањето со Debian пакети",
+    "snapPageGalleryNextSemanticLabel": "Следна слика",
+    "snapPageGalleryPreviousSemanticLabel": "Претходна слика",
+    "snapPageGalleryImageSemanticLabel": "Слика {n}",
+    "@snapPageGalleryImageSemanticLabel": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
+    "snapPageShareSemanticLabel": "Копирај врска",
+    "snapPageReportSemanticLabel": "Пријави",
+    "sectionExpandSemanticLabel": "Прошири {section}",
+    "@sectionExpandSemanticLabel": {
+        "placeholders": {
+            "section": {
+                "type": "String"
+            }
+        }
+    },
+    "sectionCollapseSemanticLabel": "Собери {section}",
+    "@sectionCollapseSemanticLabel": {
+        "placeholders": {
+            "section": {
+                "type": "String"
+            }
+        }
+    },
+    "debPageShareLinkCopiedMessage": "Врската е копирана во таблата со исечоци",
+    "debPageShareSemanticLabel": "Копирај врска",
+    "appCardPublisherSemanticLabel": "Издавач: {publisher}.",
+    "@appCardPublisherSemanticLabel": {
+        "placeholders": {
+            "publisher": {
+                "type": "String"
+            }
+        }
+    },
+    "appCardRatingSemanticLabel": "Оценка {rating}.",
+    "@appCardRatingSemanticLabel": {
+        "placeholders": {
+            "rating": {
+                "type": "String"
+            }
+        }
+    },
+    "codecPageTitle": "Недостасуваат медиумски кодеци",
+    "codecPageDescription": "Треба да ги инсталирате следниве кодеци за да може да се репродуцираат одредени видео и аудио формати:",
+    "codecProprietaryDisclaimer": "Некои од препорачаните кодеци може да се сопственички.",
+    "codecInstallAllButton": "Инсталирај ги препорачаните кодеци",
+    "snapActionRevertLabel": "Врати го ажурирањето",
+    "snapActionRevertingLabel": "Се враќа ажурирањето",
+    "snapRevertConfirmTitle": "Да се врати претходната верзија?",
+    "snapRevertConfirmMessage": "Автоматските ажурирања ќе продолжат кога ќе биде достапна нова верзија.",
+    "snapRevertConfirmRevert": "Врати",
+    "snapRevertConfirmCancel": "Откажи",
+    "snapRevertConfirmTitleWithVersions": "Да се врати од {currentVersion} (рев. {currentRevision}) на {previousVersion} (рев. {previousRevision})?",
+    "@snapRevertConfirmTitleWithVersions": {
+        "placeholders": {
+            "currentVersion": {
+                "type": "String"
+            },
+            "currentRevision": {
+                "type": "int"
+            },
+            "previousVersion": {
+                "type": "String"
+            },
+            "previousRevision": {
+                "type": "int"
+            }
+        }
+    },
+    "snapRevertNoPreviousRevisionMessage": "Нема претходна локална ревизија на која може да се врати.",
+    "appUrlTypeContact": "Контактирај со {publisher}",
+    "@appUrlTypeContact": {
+        "placeholders": {
+            "publisher": {
+                "type": "String"
+            }
+        }
+    },
+    "appUrlTypeHomepage": "Веб-страница на развивачот",
+    "appUrlTypeUnknown": "Врска",
+    "appConfinementUnknown": "Непознато",
+    "appConfinementStrict": "Во песочник",
+    "appConfinementDevelopment": "Развоен режим",
+    "appConfinementClassic": "Без ограничувања",
+    "appConfinementUnrestricted": "Без ограничувања",
+    "appLicenseUnknown": "Непозната",
+    "appPublishedUnknown": "Непознато",
+    "managePagePackageTypeLabel": "Тип на пакет",
+    "managePagePackageTypeAll": "Сите",
+    "managePagePackageTypeSnap": "Snap",
+    "managePagePackageTypeDeb": "Deb",
+    "appMoreActionsSemanticLabel": "Повеќе дејства",
+    "appConfinementStrictTooltip": "Оваа апликација има ограничен пристап до вашите ресурси. Нејзините дозволи можете да ги контролирате во апликацијата Поставки.",
+    "appConfinementClassicTooltip": "Оваа апликација користи класично ограничување, што ѝ дава целосен пристап до вашите ресурси. Ова е вообичаено кај апликациите за развој.",
+    "appConfinementUnrestrictedTooltip": "Оваа апликација има целосен пристап до вашите ресурси.",
+    "snapActionSwitchChannelTitle": "Промени канал за {appName}",
+    "@snapActionSwitchChannelTitle": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "addonsPageLabel": "Додатоци",
+    "addonsPageAdditionalDriversTitle": "Дополнителни драјвери",
+    "addonsPageAdditionalDriversDescription": "Додајте подобра поддршка за графички картички и друг хардвер",
+    "driversPageDescription": "Сопственичките драјвери имаат затворен код што развивачите на Ubuntu не можат да го прегледаат или подобрат. Безбедносните и другите ажурирања зависат од производителот на драјверот.",
+    "driversPageSectionUpdateAvailable": "Достапно е ажурирање",
+    "driversPageSectionAvailable": "Достапни",
+    "driversPageSectionInstalled": "Инсталирани",
+    "driversPageSectionUnsupported": "Нема достапни драјвери",
+    "driversPageNoPackagesMessage": "Ниту еден пакет не нуди драјвери за овој уред",
+    "driversPageDeviceClassGraphics": "Графика",
+    "driversPageDeviceClassNetwork": "Мрежа",
+    "driversPageDeviceClassCamera": "Камера",
+    "driversPageDeviceClassUsb": "USB",
+    "driversPageDeviceClassStorage": "Складирање",
+    "driversPageDeviceClassAudio": "Аудио",
+    "driversPageDeviceClassOther": "Друго",
+    "driversPageBranchProduction": "Продукциска",
+    "driversPageBranchLts": "Долгорочна поддршка",
+    "driversPageBranchNewFeature": "Нови функции",
+    "driversPageVersionLabel": "Верзија {version}",
+    "@driversPageVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageRestartRequiredTitle": "Потребно е рестартирање",
+    "driversPageRestartRequiredMessage": "Рестартирајте го компјутерот за да се применат промените на драјверите.",
+    "driversPageErrorLabel": "Грешка",
+    "driversPageRetryLabel": "Обиди се повторно",
+    "driversPageNoDriversFoundMessage": "Се користат вградените драјвери. Не се пронајдени дополнителни драјвери.",
+    "driversPageUnavailableTitle": "Управувањето со драјвери не е достапно",
+    "driversPageUnsupportedMessage": "Услугата за управување со драјвери не е достапна. Проверете дали snapd е ажурен и дали е инсталиран ubuntu-drivers-common.",
+    "driversPageSwitchBranchLabel": "Промени гранка",
+    "driversPageSwitchBranchTitle": "Промени гранка",
+    "driversPageSwitchBranchProductionDescription": "Рамнотежа меѓу функции и стабилност",
+    "driversPageSwitchBranchLtsDescription": "Максимална стабилност за критични задачи",
+    "driversPageSwitchBranchNewFeatureDescription": "Преглед, помалку стабилна",
+    "driversPageSwitchBranchRecommendedLabel": "{branch} (препорачано)",
+    "@driversPageSwitchBranchRecommendedLabel": {
+        "placeholders": {
+            "branch": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageSwitchBranchLessStableWarningTitle": "Оваа гранка е помалку стабилна",
+    "driversPageSwitchBranchLessStableWarningMessage": "Останете на тековната гранка за да избегнете проблеми со овој уред.",
+    "driversPageSwitchLabel": "Промени",
+    "driversPageSwitchingBranchLabel": "Се менува гранката",
+    "driversPageUninstallTitle": "Деинсталирај драјвер",
+    "driversPageUninstallWarningTitle": "Деинсталирањето драјвери може да предизвика проблеми",
+    "driversPageUninstallWarningMessage": "Можеби нема да можете лесно повторно да ги инсталирате драјверите, особено ако се за графика или мрежа.",
+    "driversPageUninstallAcknowledgeLabel": "Го разбирам ризикот",
+    "addonsPageMediaSupportTitle": "Поддршка за медиуми",
+    "addonsPageMediaSupportDescription": "Инсталирајте дополнителен софтвер за поддршка на повеќе медиумски формати",
+    "mediaSupportPageDescription": "Ubuntu стандардно доаѓа со некои кодеци со отворен код. Можеби ќе треба да инсталирате дополнителен софтвер за да пуштате и уредувате одредени музички и видео формати.",
+    "mediaSupportPageAdditionalMediaTitle": "Дополнителна поддршка за медиуми",
+    "mediaSupportPageInstallButton": "Инсталирај",
+    "appDetailsAdditionalInfoLabel": "Дополнителни информации",
+    "appDetailsPackageFormatLabel": "Формат на пакет",
+    "appDetailsCategoryLabel": "Категорија",
+    "appDetailsInstallDateLabel": "Датум на инсталирање",
+    "appDetailsNotInstalled": "Не е инсталирано",
+    "appDetailsNotAvailable": "Не е достапно",
+    "addonsPageFirmwareTitle": "Фирмвер",
+    "addonsPageFirmwareDescription": "Ажурирајте го хардверот за подобри перформанси и безбедност",
+    "managePageOpenAppSemanticLabel": "Отвори {appName}",
+    "@managePageOpenAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageUpdateAppSemanticLabel": "Ажурирај {appName}",
+    "@managePageUpdateAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageUpdateAppRestartRequiredSemanticLabel": "Ажурирај {appName}, потребно е рестартирање за да заврши",
+    "@managePageUpdateAppRestartRequiredSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageRemoveAppSemanticLabel": "Деинсталирај {appName}",
+    "@managePageRemoveAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageCancelActionSemanticLabel": "Откажи {action} за {appName}",
+    "@managePageCancelActionSemanticLabel": {
+        "placeholders": {
+            "action": {
+                "type": "String"
+            },
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageInstalledSizeSemanticLabel": "Големина: {size}",
+    "@managePageInstalledSizeSemanticLabel": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionSemanticLabel": "Канал {channel}, верзија {version}",
+    "@managePageChannelVersionSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionUpdateSemanticLabel": "Канал {channel}, од верзија {version} на {updateVersion}",
+    "@managePageChannelVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionSemanticLabel": "Верзија {version}",
+    "@managePageVersionSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionUpdateSemanticLabel": "Од верзија {version} на {updateVersion}",
+    "@managePageVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledSizeLabel": "Инсталирана големина",
+    "appDetailsChoosePackageFormatAction": "Изберете формат на пакет…",
+    "appDetailsChoosePackageFormatTitle": "Изберете формат на пакет",
+    "appDetailsPackageSourceLabel": "Извор",
+    "appDetailsVerifiedPublisherSemanticLabel": "Потврден издавач",
+    "appDetailsStarredPublisherSemanticLabel": "Издавач со ѕвезда",
+    "appDetailsPackageSourceSnapStore": "Snap Store",
+    "appDetailsPackageSourceUbuntuArchive": "Архива на Ubuntu",
+    "appDetailsInstalledAsFormat": "Веќе е инсталирано како {format}",
+    "@appDetailsInstalledAsFormat": {
+        "placeholders": {
+            "format": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledAsTwoFormats": "Инсталирани се и {first} и {second}",
+    "@appDetailsInstalledAsTwoFormats": {
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledAsMultipleFormats": "Инсталирано во повеќе формати на пакет",
+    "appDetailsUninstallToChangeFormat": "{count, plural, =1{Деинсталирајте го пред да инсталирате друг формат на пакет. Податоците на апликацијата не се споделуваат меѓу форматите.} =2{Деинсталирајте ги двата за да преминете на друг формат. Податоците на апликацијата не се споделуваат меѓу форматите.} other{Деинсталирајте ги за да преминете на друг формат. Податоците на апликацијата не се споделуваат меѓу форматите.}}",
+    "@appDetailsUninstallToChangeFormat": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "appDetailsPackageFormatsLearnMore": "Дознај повеќе за форматите на пакети",
+    "localDebInstalledVersion": "Инсталирана верзија: {version}",
+    "@localDebInstalledVersion": {
+        "description": "The version already installed when viewing a local Debian package file.",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "uninstallDependentsTitle": "Да се деинсталира {appName} и зависните пакети?",
+    "@uninstallDependentsTitle": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "uninstallDependentsMessage": "Овие пакети зависат од {appName} и исто така ќе бидат деинсталирани:",
+    "@uninstallDependentsMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsVerifiedPublisherTooltip": "Потврден издавач: доверлива организација што Canonical ја потврдил за објавување оригинални и добро одржувани snap пакети.",
+    "appDetailsStarredPublisherTooltip": "Издавач со ѕвезда: доверлив член на заедницата што Canonical го препознал за објавување квалитетни snap пакети.",
+    "appDetailsPackageNameLabel": "Име на пакетот",
+    "appDetailsPackageDetailsLabel": "Детали за пакетот"
+}
