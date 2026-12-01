@@ -189,7 +189,7 @@ void main() {
 
       final container = createContainer();
       container.read(showLocalSystemAppsProvider.notifier).state = true;
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       await pumpEventQueue();
       final apps = await container.read(installedAppsProvider.future);
       await container
@@ -292,8 +292,8 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
-      container.listen(thirdPartyAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
+      container.listen(thirdPartyAppsProvider, (_, _) {});
       Future<List<String>> installedNames() async => [
         for (final app in await container.read(installedAppsProvider.future))
           app.name,
@@ -317,7 +317,7 @@ void main() {
         packageKit.getFiles(any),
       ).thenAnswer((_) async => throw Exception('GetFiles failed'));
       final container = createContainer();
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
 
       expect(await readThirdPartyDebs(container), isEmpty);
       final installed = await container.read(installedAppsProvider.future);
@@ -433,7 +433,7 @@ void main() {
         availableUpdates: [chromeUpdate],
       );
       final container = createContainer();
-      container.listen(localDebUpdatesModelProvider, (_, __) {});
+      container.listen(localDebUpdatesModelProvider, (_, _) {});
 
       final debs = await readThirdPartyDebs(container);
       await container
@@ -465,7 +465,7 @@ void main() {
         },
       );
       final container = createContainer();
-      container.listen(thirdPartyAppsProvider, (_, __) {});
+      container.listen(thirdPartyAppsProvider, (_, _) {});
       Future<List<String>> names() async => [
         for (final app in await container.read(thirdPartyAppsProvider.future))
           app.name,
@@ -1067,7 +1067,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       await container.read(installedAppsProvider.future);
 
       when(packageKit.activeMutations).thenReturn([removalOf(gimpPackage)]);
@@ -1147,7 +1147,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       await container.read(installedAppsProvider.future);
       final updates = await container.read(localDebUpdatesModelProvider.future);
       expect(updates.map((d) => d.id), ['inkscape']);
@@ -1186,7 +1186,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       var installed = await container.read(installedAppsProvider.future);
       final gimp = installed.whereType<ManageDebData>().single.debInfo;
       expect(gimp.activeTransactionId, 7);
@@ -1212,7 +1212,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       expect(await container.read(installedAppsProvider.future), hasLength(1));
 
       when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
@@ -1234,7 +1234,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       await container.read(installedAppsProvider.future);
 
       // A cancelled transaction the list doesn't show changes nothing.
@@ -1281,7 +1281,7 @@ void main() {
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
-      container.listen(installedAppsProvider, (_, __) {});
+      container.listen(installedAppsProvider, (_, _) {});
       await container.read(installedAppsProvider.future);
       final updates = await container.read(localDebUpdatesModelProvider.future);
       expect(updates.map((d) => d.id), ['gimp']);
@@ -1626,7 +1626,7 @@ void main() {
 
 /// Reads [thirdPartyDebsProvider], keeping it alive like the Manage page.
 Future<List<LocalDebInfo>> readThirdPartyDebs(ProviderContainer container) {
-  container.listen(thirdPartyDebsProvider, (_, __) {});
+  container.listen(thirdPartyDebsProvider, (_, _) {});
   return container.read(thirdPartyDebsProvider.future);
 }
 
