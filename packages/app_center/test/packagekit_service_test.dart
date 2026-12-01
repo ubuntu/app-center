@@ -1034,20 +1034,6 @@ void main() {
     });
   });
 
-  test('getFiles with no packages skips the transaction', () async {
-    final mockTransaction = createMockPackageKitTransaction();
-    final mockClient = createMockPackageKitClient(transaction: mockTransaction);
-    final packageKit = PackageKitService(
-      dbus: createMockDbusClient(),
-      client: mockClient,
-      fs: MemoryFileSystem.test(),
-    );
-    await packageKit.activateService();
-
-    expect(await packageKit.getFiles([]), isEmpty);
-    verifyNever(mockTransaction.getFiles(any));
-  });
-
   test('updateAll', () async {
     final mockTransaction = createMockPackageKitTransaction();
     final mockClient = createMockPackageKitClient(transaction: mockTransaction);

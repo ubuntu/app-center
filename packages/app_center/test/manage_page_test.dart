@@ -763,7 +763,7 @@ void main() {
     );
   });
 
-  testWidgets('third-party deb is listed in its own section, not clickable', (
+  testWidgets('third-party deb is listed in its own section', (
     tester,
   ) async {
     final chrome = LocalDebInfo(
@@ -778,6 +778,7 @@ void main() {
         summary: 'The web browser from Google',
       ),
     );
+    final packageKit = createMockPackageKitService();
     final semantics = tester.ensureSemantics();
 
     await tester.pumpApp(
@@ -830,51 +831,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(tile, findsOneWidget);
 
-    semantics.dispose();
-  });
-
-  testWidgets('third-party section uninstalls through PackageKit', (
-    tester,
-  ) async {
-    const chromeId = PackageKitPackageId(
-      name: 'google-chrome-stable',
-      version: '157.0',
-      data: 'manual:google_llc-stable-main',
-    );
-    final chrome = LocalDebInfo(
-      id: 'google-chrome-stable',
-      packageInfo: const PackageKitPackageEvent(
-        info: PackageKitInfo.installed,
-        packageId: chromeId,
-        summary: 'The web browser from Google',
-      ),
-    );
-    final packageKit = createMockPackageKitService();
-
-    await tester.pumpApp(
-      (_) => ProviderScope(
-        overrides: [
-          launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
-          currentDesktopsProvider.overrideWithValue(['GNOME']),
-          localDebsProvider.overrideWith((ref) async => []),
-          thirdPartyDebsProvider.overrideWith((ref) async => [chrome]),
-          localDebUpdatesModelProvider.overrideWith(LocalDebUpdatesModel.new),
-        ],
-        child: const ManagePage(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
     final uninstall = find.descendant(
-      of: find.snapTile('google-chrome-stable'),
+      of: tile,
       matching: find.text(tester.l10n.snapActionRemoveLabel),
     );
     await tester.ensureVisible(uninstall);
     await tester.pumpAndSettle();
     await tester.tap(uninstall);
     await tester.pumpAndSettle();
+    verify(
+      packageKit.remove(chrome.packageInfo.packageId, allowDeps: true),
+    ).called(1);
 
-    verify(packageKit.remove(chromeId, allowDeps: true)).called(1);
+    semantics.dispose();
   });
 
   testWidgets('mixed snap and deb updates shown', (tester) async {

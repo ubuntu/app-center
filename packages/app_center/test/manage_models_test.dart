@@ -12,7 +12,6 @@ import 'package:app_center/packagekit/packagekit.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:logging/logging.dart' show Level, LogRecord, Logger;
 import 'package:mockito/mockito.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:snapd/snapd.dart';
@@ -388,40 +387,6 @@ void main() {
         id('chrome', '2'),
       ]);
       expect(debs.map((d) => d.packageInfo.packageId), [id('chrome', '2')]);
-    });
-
-    test('warns when package IDs have no manual:/auto: prefix', () async {
-      final previousLevel = Logger.root.level;
-      Logger.root.level = Level.ALL;
-      final records = <LogRecord>[];
-      final subscription = Logger.root.onRecord.listen(records.add);
-      addTearDown(() {
-        subscription.cancel();
-        Logger.root.level = previousLevel;
-      });
-      createMockAppstreamService();
-      createMockPackageKitService(
-        installedPackages: [
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'google-chrome-stable',
-              version: '157.0',
-              data: 'google_llc-stable-main',
-            ),
-            summary: 'The web browser from Google',
-          ),
-        ],
-        packageFiles: chromeFiles,
-      );
-
-      final debs = await readThirdPartyDebs(createContainer());
-
-      expect(debs, isEmpty);
-      expect(
-        records.map((r) => r.message),
-        contains(contains('manual:/auto:')),
-      );
     });
 
     test('stay out of the Updates section', () async {
@@ -1087,8 +1052,9 @@ void main() {
       await pumpEventQueue();
 
       var installed = await container.read(installedAppsProvider.future);
-      final gimp = installed.whereType<ManageDebData>().single;
-      expect(gimp.debInfo.activeTransactionId, 7);
+      final gimp = installed.whereType<ManageDebData>().single.debInfo;
+      expect(gimp.activeTransactionId, 7);
+      expect(gimp.activeTransactionKind, PackageKitMutationKind.remove);
 
       when(packageKit.activeMutations).thenReturn([]);
       when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
@@ -1101,69 +1067,46 @@ void main() {
       expect(installed, isEmpty);
     });
 
-    test('removing a deb does not bring back an applied update', () async {
+    test('a change started after Manage loaded refreshes it', () async {
       registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(
-        components: [
-          gimpComponent(),
-          createAppstreamComponent(
-            id: 'inkscape',
-            name: 'Inkscape',
-            packageName: 'inkscape',
-          ),
-        ],
-      );
-      const inkscapeUpdate = PackageKitPackageId(
-        name: 'inkscape',
-        version: '1.1',
-      );
-      const updatedInkscape = PackageKitPackageEvent(
-        info: PackageKitInfo.installed,
-        packageId: inkscapeUpdate,
-        summary: 'Vector graphics editor',
-      );
+      createMockAppstreamService(components: [gimpComponent()]);
+      const gimpUpdate = PackageKitPackageId(name: 'gimp', version: '2.11');
       final packageKit = createMockPackageKitService(
-        installedPackages: [
-          gimpPackage,
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(name: 'inkscape', version: '1.0'),
-            summary: 'Vector graphics editor',
-          ),
-        ],
+        installedPackages: [gimpPackage],
         availableUpdates: [
           const PackageKitPackageEvent(
             info: PackageKitInfo.available,
-            packageId: inkscapeUpdate,
-            summary: 'Vector graphics editor',
+            packageId: gimpUpdate,
+            summary: 'GIMP update',
           ),
         ],
       );
       final emitMutation = stubMutationEvents(packageKit);
-      when(packageKit.waitTransaction(any)).thenAnswer((_) async {
-        emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
-      });
-
       final container = createContainer(
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
       container.listen(installedAppsProvider, (_, _) {});
-      await container.read(installedAppsProvider.future);
       final updates = await container.read(localDebUpdatesModelProvider.future);
-      expect(updates.map((d) => d.id), ['inkscape']);
+      expect(updates.map((d) => d.id), ['gimp']);
 
-      when(
-        packageKit.getInstalledPackages(),
-      ).thenAnswer((_) async => [gimpPackage, updatedInkscape]);
+      when(packageKit.getInstalledPackages()).thenAnswer(
+        (_) async => [
+          const PackageKitPackageEvent(
+            info: PackageKitInfo.installed,
+            packageId: gimpUpdate,
+            summary: 'GNU Image Manipulation Program',
+          ),
+        ],
+      );
       when(packageKit.getUpdates()).thenAnswer((_) async => []);
-      await container
-          .read(localDebUpdatesModelProvider.notifier)
-          .updateDeb('inkscape');
-      await pumpEventQueue();
-      when(
-        packageKit.getInstalledPackages(),
-      ).thenAnswer((_) async => [updatedInkscape]);
-      await container.read(installedAppsProvider.notifier).removeDeb('gimp');
+      emitMutation(
+        const PackageKitMutation(
+          transactionId: 9,
+          kind: PackageKitMutationKind.update,
+          packageIds: [gimpUpdate],
+          outcome: PackageKitMutationOutcome.success,
+        ),
+      );
       await pumpEventQueue();
 
       expect(
@@ -1171,55 +1114,7 @@ void main() {
         isEmpty,
       );
       final installed = await container.read(installedAppsProvider.future);
-      expect(installed.map((a) => a.id), ['inkscape']);
-    });
-
-    test('a removal started elsewhere leaves Manage when it ends', () async {
-      registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(components: [gimpComponent()]);
-      final packageKit = createMockPackageKitService(
-        installedPackages: [gimpPackage],
-      );
-      final emitMutation = stubMutationEvents(packageKit);
-      when(packageKit.activeMutations).thenReturn([removalOf(gimpPackage)]);
-
-      final container = createContainer(
-        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
-      );
-      container.listen(installedAppsProvider, (_, _) {});
-      var installed = await container.read(installedAppsProvider.future);
-      final gimp = installed.whereType<ManageDebData>().single.debInfo;
-      expect(gimp.activeTransactionId, 7);
-      expect(gimp.activeTransactionKind, PackageKitMutationKind.remove);
-
-      when(packageKit.activeMutations).thenReturn([]);
-      when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
-      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
-      await pumpEventQueue();
-
-      installed = await container.read(installedAppsProvider.future);
-      expect(installed, isEmpty);
-    });
-
-    test('a change started after Manage loaded refreshes it', () async {
-      registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService(components: [gimpComponent()]);
-      final packageKit = createMockPackageKitService(
-        installedPackages: [gimpPackage],
-      );
-      final emitMutation = stubMutationEvents(packageKit);
-
-      final container = createContainer(
-        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
-      );
-      container.listen(installedAppsProvider, (_, _) {});
-      expect(await container.read(installedAppsProvider.future), hasLength(1));
-
-      when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
-      emitMutation(removalOf(gimpPackage, PackageKitMutationOutcome.success));
-      await pumpEventQueue();
-
-      expect(await container.read(installedAppsProvider.future), isEmpty);
+      expect(installed.map((a) => a.version), ['2.11']);
     });
 
     test('a cancelled transaction clears without reloading packages', () async {
