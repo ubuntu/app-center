@@ -439,5 +439,160 @@
             }
         }
     },
-    "driversPageRestartRequiredTitle": "יש להפעיל מחדש"
+    "driversPageRestartRequiredTitle": "יש להפעיל מחדש",
+    "managePageOpenAppSemanticLabel": "פתיחת {appName}",
+    "@managePageOpenAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageUpdateAppSemanticLabel": "עדכון {appName}",
+    "@managePageUpdateAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageUpdateAppRestartRequiredSemanticLabel": "עדכון {appName}, נדרשת הפעלה מחדש להשלמה",
+    "@managePageUpdateAppRestartRequiredSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageRemoveAppSemanticLabel": "הסרת {appName}",
+    "@managePageRemoveAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageCancelActionSemanticLabel": "ביטול ה{action} של {appName}",
+    "@managePageCancelActionSemanticLabel": {
+        "placeholders": {
+            "action": {
+                "type": "String"
+            },
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageInstalledSizeSemanticLabel": "גודל: {size}",
+    "@managePageInstalledSizeSemanticLabel": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionSemanticLabel": "ערוץ {channel}, גרסה {version}",
+    "@managePageChannelVersionSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionUpdateSemanticLabel": "ערוץ {channel}, עדכון מגרסה {version} לגרסה {updateVersion}",
+    "@managePageChannelVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionSemanticLabel": "גרסה {version}",
+    "@managePageVersionSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionUpdateSemanticLabel": "עדכון מגרסה {version} לגרסה {updateVersion}",
+    "@managePageVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsAdditionalInfoLabel": "מידע נוסף",
+    "appDetailsPackageFormatLabel": "פורמט חבילה",
+    "appDetailsCategoryLabel": "קטגוריה",
+    "appDetailsInstallDateLabel": "תאריך התקנה",
+    "appDetailsNotInstalled": "לא מותקן",
+    "appDetailsNotAvailable": "לא זמין",
+    "appDetailsChoosePackageFormatAction": "בחירת פורמט חבילה…",
+    "appDetailsChoosePackageFormatTitle": "בחירת פורמט חבילה",
+    "appDetailsPackageSourceLabel": "מקור",
+    "appDetailsVerifiedPublisherSemanticLabel": "מפרסם מאומת",
+    "appDetailsStarredPublisherSemanticLabel": "מפרסם מסומן בכוכב",
+    "appDetailsInstalledAsFormat": "כבר מותקן בתור {format}",
+    "@appDetailsInstalledAsFormat": {
+        "placeholders": {
+            "format": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsPackageNameLabel": "שם חבילה",
+    "appDetailsPackageDetailsLabel": "פרטי חבילה",
+    "uninstallDependentsTitle": "להסיר את {appName} והחבילות התלויות?",
+    "@uninstallDependentsTitle": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "localDebInstalledVersion": "גרסה מותקנת: {version}",
+    "@localDebInstalledVersion": {
+        "description": "The version already installed when viewing a local Debian package file.",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "addonsPageFirmwareTitle": "קושחה",
+    "driversPageErrorLabel": "שגיאה",
+    "driversPageRetryLabel": "ניסיון חוזר",
+    "driversPageNoDriversFoundMessage": "נעשה שימוש במנהלי ההתקנים המובנים. לא נמצאו מנהלי התקנים נוספים.",
+    "driversPageSwitchBranchLabel": "מעבר ענף",
+    "driversPageSwitchBranchTitle": "מעבר ענף",
+    "driversPageSwitchBranchProductionDescription": "איזון בין תכונות חדשות ויציבות",
+    "driversPageSwitchBranchRecommendedLabel": "‏{branch} (מומלץ)",
+    "@driversPageSwitchBranchRecommendedLabel": {
+        "placeholders": {
+            "branch": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageSwitchBranchLessStableWarningTitle": "הענף הזה פחות יציב",
+    "driversPageSwitchLabel": "מעבר",
+    "driversPageSwitchingBranchLabel": "מתבצע מעבר לענף",
+    "driversPageUninstallTitle": "הסרת מנהל התקן",
+    "driversPageUninstallWarningTitle": "הסרת מנהלי התקנים עלולה לגרום תקלות",
+    "driversPageUninstallAcknowledgeLabel": "הסיכון מקובל עליי",
+    "driversPageUninstallWarningMessage": "ייתכן שלא יהיה ניתן להתקין מחדש את מנהלי ההתקנים בקלות, במיוחד אם הם קשורים לתצוגה או לרשת."
 }
