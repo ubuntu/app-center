@@ -465,6 +465,54 @@ void main() {
     });
   });
 
+  testWidgets('refresh button reloads lists and checks for updates', (
+    tester,
+  ) async {
+    final packageKit = createMockPackageKitService();
+    createMockAppstreamService();
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          ...debProviderOverrides,
+          launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+        child: const ManagePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    clearInteractions(snapd);
+    clearInteractions(packageKit);
+
+    await tester.tap(find.text(tester.l10n.managePageRefresh));
+    await tester.pumpAndSettle();
+
+    verify(snapd.find(filter: SnapFindFilter.refresh)).called(1);
+    verify(packageKit.getUpdates()).called(1);
+    verify(snapd.getSnaps()).called(1);
+  });
+
+  testWidgets('refresh button is disabled while updating all', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          ...debProviderOverrides,
+          launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+          currentlyRefreshAllSnapsProvider.overrideWith((_) => ['firefox']),
+        ],
+        child: const ManagePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final refreshButton = find.buttonWithText(tester.l10n.managePageRefresh);
+    expect(refreshButton, findsOneWidget);
+    expect(refreshButton, isDisabled);
+  });
+
   testWidgets('refreshing all', (tester) async {
     final mockChange = SnapdChange(
       id: '1234',

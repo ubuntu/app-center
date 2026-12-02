@@ -56,6 +56,7 @@
     "managePageOwnUpdateDescription": "When you quit the application it will automatically update.",
     "managePageOwnUpdateQuitButton": "Quit to update",
     "managePageCheckForUpdates": "Check for updates",
+    "managePageRefresh": "Refresh",
     "managePageCheckingForUpdates": "Checking for updates",
     "managePageNoInternet": "Can't reach server, check your internet connection or try again later.",
     "managePageDescription": "Check for available updates, update your apps, and manage the status of all your apps.",

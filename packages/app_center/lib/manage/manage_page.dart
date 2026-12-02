@@ -5,6 +5,7 @@ import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/app_providers.dart';
+import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/manage_app_data.dart';
@@ -17,18 +18,35 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
+/// Whether the page can be refreshed or checked for updates right now.
+bool _canReload(WidgetRef ref) {
+  final appUpdatesModel = ref.watch(appUpdatesProvider);
+  return ref.watch(currentlyRefreshAllSnapsProvider).isEmpty &&
+      ref.watch(currentlyUpdatingAllDebsProvider).isEmpty &&
+      !appUpdatesModel.hasError &&
+      !appUpdatesModel.isLoading &&
+      !ref.watch(isSilentlyCheckingUpdatesProvider) &&
+      !ref.watch(isSilentlyCheckingDebUpdatesProvider);
+}
+
 /// The "Check for updates" action, or null while it can't run.
 VoidCallback? _checkForUpdates(WidgetRef ref) {
-  final appUpdatesModel = ref.watch(appUpdatesProvider);
-  final cannotRun =
-      ref.watch(currentlyRefreshAllSnapsProvider).isNotEmpty ||
-      ref.watch(currentlyUpdatingAllDebsProvider).isNotEmpty ||
-      appUpdatesModel.hasError ||
-      appUpdatesModel.isLoading ||
-      ref.watch(isSilentlyCheckingUpdatesProvider) ||
-      ref.watch(isSilentlyCheckingDebUpdatesProvider);
-  if (cannotRun) return null;
+  if (!_canReload(ref)) return null;
   return () {
+    ref.read(snapUpdatesModelProvider.notifier).silentUpdatesCheck();
+    ref.read(localDebUpdatesModelProvider.notifier).silentUpdatesCheck();
+  };
+}
+
+/// The "Refresh" action: reload the installed apps and updates lists from
+/// the backends, or null while it can't run.
+VoidCallback? _refreshPage(WidgetRef ref) {
+  if (!_canReload(ref)) return null;
+  return () {
+    ref.invalidate(appUpdatesProvider);
+    ref.invalidate(installedAppsProvider);
+    ref.invalidate(localSnapsProvider);
+    ref.invalidate(localDebsProvider);
     ref.read(snapUpdatesModelProvider.notifier).silentUpdatesCheck();
     ref.read(localDebUpdatesModelProvider.notifier).silentUpdatesCheck();
   };
@@ -276,6 +294,28 @@ class _ActionButtons extends ConsumerWidget {
       runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        YaruFocusBorder.primary(
+          child: OutlinedButton(
+            onPressed: _refreshPage(ref),
+            style: kSuppressFocusOverlay,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                isSilentlyCheckingUpdates
+                    ? const _SmallLoadingIndicator()
+                    : const Icon(YaruIcons.refresh),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.managePageRefresh,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         YaruFocusBorder.primary(
           child: OutlinedButton(
             onPressed: _checkForUpdates(ref),
