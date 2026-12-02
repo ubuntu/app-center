@@ -272,7 +272,7 @@ void main() {
       expect(await container.read(localDebsProvider.future), isEmpty);
     });
 
-    test('leave the other lists alone while files are listed', () async {
+    test('merge into the installed list once their files are listed', () async {
       registerMockSnapdService(
         installedSnaps: [
           createSnap(
@@ -292,18 +292,21 @@ void main() {
         overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
       container.listen(installedAppsProvider, (_, _) {});
-      container.listen(thirdPartyAppsProvider, (_, _) {});
       Future<List<String>> installedNames() async => [
         for (final app in await container.read(installedAppsProvider.future))
           app.name,
       ];
 
+      // The regular lists load while the file lookup is still running.
       expect(await installedNames(), unorderedEquals(['Firefox', 'GIMP']));
 
+      // The third-party deb joins the same list once discovered.
       files.complete(chromeFiles);
-      final thirdParty = await container.read(thirdPartyAppsProvider.future);
-      expect(thirdParty.map((a) => a.name), ['google-chrome-stable']);
-      expect(await installedNames(), unorderedEquals(['Firefox', 'GIMP']));
+      await pumpEventQueue();
+      expect(
+        await installedNames(),
+        unorderedEquals(['Firefox', 'GIMP', 'google-chrome-stable']),
+      );
     });
 
     test('are left out when listing files fails', () async {
@@ -409,45 +412,8 @@ void main() {
       expect(container.read(localDebUpdatesModelProvider).value, isEmpty);
     });
 
-    test('are filtered and sorted like installed apps', () async {
-      createMockAppstreamService();
-      createMockPackageKitService(
-        installedPackages: [
-          chromePackage,
-          const PackageKitPackageEvent(
-            info: PackageKitInfo.installed,
-            packageId: PackageKitPackageId(
-              name: 'ac-test-app',
-              version: '1.0',
-              data: 'manual:local',
-            ),
-            summary: 'Installed from a local file',
-          ),
-        ],
-        packageFiles: {
-          ...chromeFiles,
-          'ac-test-app': ['/usr/share/applications/ac-test-app.desktop'],
-        },
-      );
-      final container = createContainer();
-      container.listen(thirdPartyAppsProvider, (_, _) {});
-      Future<List<String>> names() async => [
-        for (final app in await container.read(thirdPartyAppsProvider.future))
-          app.name,
-      ];
-
-      expect(await names(), ['ac-test-app', 'google-chrome-stable']);
-      container.read(appSortOrderProvider.notifier).state =
-          AppSortOrder.alphabeticalDesc;
-      expect(await names(), ['google-chrome-stable', 'ac-test-app']);
-      container.read(localSnapFilterProvider.notifier).state = 'chrome';
-      expect(await names(), ['google-chrome-stable']);
-      container.read(packageTypeFilterProvider.notifier).state =
-          PackageTypeFilter.snap;
-      expect(await names(), isEmpty);
-    });
-
-    test('removing one shows its progress and drops it', () async {
+    test('removing a merged deb shows its progress and drops it', () async {
+      registerMockSnapdService(installedSnaps: []);
       createMockAppstreamService();
       final removal = Completer<void>();
       final packageKit = createMockPackageKitService(
@@ -457,21 +423,42 @@ void main() {
         waitTransaction: removal.future,
       );
       final emitMutation = stubMutationEvents(packageKit);
-      final container = createContainer();
-      final chrome = (await readThirdPartyDebs(container)).single;
+      // The third-party provider mirrors the discovery chain: it lists the
+      // package until the removal ends with the package gone.
+      var thirdParty = <LocalDebInfo>[
+        LocalDebInfo(id: 'google-chrome-stable', packageInfo: chromePackage),
+      ];
+      final container = createContainer(
+        overrides: [
+          thirdPartyDebsProvider.overrideWith((ref) async => thirdParty),
+        ],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      // The merged third-party list arrives just after the initial build.
+      await pumpEventQueue();
+      var installed = await container.read(installedAppsProvider.future);
+      expect(installed.map((a) => a.name), ['google-chrome-stable']);
 
       when(packageKit.activeMutations).thenReturn([removalOf(chromePackage)]);
-      final remove = removeThirdPartyDeb(chrome);
+      final remove = container
+          .read(installedAppsProvider.notifier)
+          .removeDeb('google-chrome-stable');
       emitMutation(removalOf(chromePackage));
       await pumpEventQueue();
 
-      final removing = (await readThirdPartyDebs(container)).single;
-      expect(removing.activeTransactionId, 7);
-      expect(removing.activeTransactionKind, PackageKitMutationKind.remove);
+      installed = await container.read(installedAppsProvider.future);
+      final chrome = installed.whereType<ManageDebData>().single.debInfo;
+      expect(chrome.activeTransactionId, 7);
+      expect(chrome.activeTransactionKind, PackageKitMutationKind.remove);
       verify(packageKit.remove(chromeId, allowDeps: true)).called(1);
 
       when(packageKit.activeMutations).thenReturn([]);
       when(packageKit.getInstalledPackages()).thenAnswer((_) async => []);
+      thirdParty = [];
+      // Mirror the discovery chain dropping the package: the third-party
+      // provider re-runs and merges nothing into the installed list.
+      container.invalidate(thirdPartyDebsProvider);
       removal.complete();
       emitMutation(
         removalOf(chromePackage, PackageKitMutationOutcome.success),
@@ -479,45 +466,78 @@ void main() {
       await remove;
       await pumpEventQueue();
 
-      expect(await readThirdPartyDebs(container), isEmpty);
+      installed = await container.read(installedAppsProvider.future);
+      expect(installed, isEmpty);
     });
 
-    test('a cancelled removal clears without reloading packages', () async {
+    test('a cancelled removal clears the transaction state', () async {
+      registerMockSnapdService(installedSnaps: []);
       createMockAppstreamService();
       final packageKit = createMockPackageKitService(
         installedPackages: [chromePackage],
         packageFiles: chromeFiles,
       );
-      final emitMutation = stubMutationEvents(packageKit);
-      when(packageKit.activeMutations).thenReturn([removalOf(chromePackage)]);
-      final container = createContainer();
-      expect(
-        (await readThirdPartyDebs(container)).single.activeTransactionId,
-        7,
+      when(packageKit.waitTransaction(any)).thenAnswer(
+        (_) async => throw PackageKitTransactionCancelled('cancelled'),
       );
-
-      when(packageKit.activeMutations).thenReturn([]);
-      emitMutation(
-        removalOf(chromePackage, PackageKitMutationOutcome.cancelled),
+      final container = createContainer(
+        overrides: [
+          thirdPartyDebsProvider.overrideWith(
+            (ref) async => [
+              LocalDebInfo(
+                id: 'google-chrome-stable',
+                packageInfo: chromePackage,
+              ),
+            ],
+          ),
+        ],
       );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      // The merged third-party list arrives just after the initial build.
       await pumpEventQueue();
 
-      final chrome = (await readThirdPartyDebs(container)).single;
+      await container
+          .read(installedAppsProvider.notifier)
+          .removeDeb('google-chrome-stable');
+
+      final installed = await container.read(installedAppsProvider.future);
+      final chrome = installed.whereType<ManageDebData>().single.debInfo;
       expect(chrome.activeTransactionId, isNull);
-      verify(packageKit.getInstalledPackages()).called(1);
     });
 
     test('a failed removal is reported', () async {
-      final packageKit = createMockPackageKitService();
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [chromePackage],
+        packageFiles: chromeFiles,
+      );
       when(packageKit.waitTransaction(any)).thenAnswer(
         (_) async => throw PackageKitTransactionError('removal failed'),
       );
       // ignore: close_sinks
       final errors = registerMockErrorStreamControllerService();
-
-      await removeThirdPartyDeb(
-        LocalDebInfo(id: 'google-chrome-stable', packageInfo: chromePackage),
+      final container = createContainer(
+        overrides: [
+          thirdPartyDebsProvider.overrideWith(
+            (ref) async => [
+              LocalDebInfo(
+                id: 'google-chrome-stable',
+                packageInfo: chromePackage,
+              ),
+            ],
+          ),
+        ],
       );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      // The merged third-party list arrives just after the initial build.
+      await pumpEventQueue();
+
+      await container
+          .read(installedAppsProvider.notifier)
+          .removeDeb('google-chrome-stable');
 
       verify(errors.add(isA<PackageKitTransactionError>())).called(1);
     });

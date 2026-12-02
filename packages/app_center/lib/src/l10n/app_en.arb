@@ -59,8 +59,6 @@
     "managePageCheckingForUpdates": "Checking for updates",
     "managePageNoInternet": "Can't reach server, check your internet connection or try again later.",
     "managePageDescription": "Check for available updates, update your apps, and manage the status of all your apps.",
-    "managePageDebUpdatesMessage": "Debian package updates are handled by the Software Updater.",
-    "managePageThirdPartyLabel": "Third-party apps",
     "managePageInstalledAndUpdatedLabel": "Installed apps",
     "managePageInstallingLabel": "Installing ({n})",
     "@managePageInstallingLabel": {

@@ -763,7 +763,7 @@ void main() {
     );
   });
 
-  testWidgets('third-party deb is listed in its own section', (
+  testWidgets('third-party deb is listed with the installed apps', (
     tester,
   ) async {
     final chrome = LocalDebInfo(
@@ -796,8 +796,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(tester.l10n.managePageThirdPartyLabel), findsOneWidget);
-    expect(find.text(tester.l10n.managePageDebUpdatesMessage), findsOneWidget);
     final tile = find.snapTile('google-chrome-stable');
     expect(tile, findsOneWidget);
     expect(

@@ -8,7 +8,6 @@ import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/quit_to_update_notice.dart';
-import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/packagekit/packagekit_remove_dialog.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
@@ -158,8 +157,7 @@ class ManageAppActions extends ConsumerWidget {
   /// when a PackageKit transaction is active, or update/remove buttons otherwise.
   ///
   /// Cancel and update/remove are routed to [LocalDebUpdatesModel] (updates
-  /// section), [InstalledApps] (installed section) or the third-party deb
-  /// actions (third-party section).
+  /// section) or [InstalledApps] (installed section).
   Widget _buildDebActions(
     BuildContext context,
     WidgetRef ref,
@@ -190,8 +188,6 @@ class ManageAppActions extends ConsumerWidget {
           ref
               .read(localDebUpdatesModelProvider.notifier)
               .cancelTransaction(debInfo.id);
-        } else if (!debInfo.hasAppstreamEntry) {
-          unawaited(cancelThirdPartyDebTransaction(debInfo));
         } else {
           ref
               .read(installedAppsProvider.notifier)
@@ -267,13 +263,7 @@ class ManageAppActions extends ConsumerWidget {
       appName: app.name,
       packageIds: [debInfo.packageInfo.packageId],
     );
-    if (!confirmed) return;
-    // Third-party debs have their own section, see thirdPartyDebsProvider.
-    if (debInfo.hasAppstreamEntry) {
-      await notifier.removeDeb(debInfo.id);
-    } else {
-      await removeThirdPartyDeb(debInfo);
-    }
+    if (confirmed) await notifier.removeDeb(debInfo.id);
   }
 }
 

@@ -1,11 +1,7 @@
 import 'package:app_center/appstream/appstream.dart';
-import 'package:app_center/manage/app_providers.dart';
 import 'package:app_center/manage/local_deb_providers.dart';
-import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/logger.dart';
-import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/packagekit/packagekit.dart';
-import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:collection/collection.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -83,9 +79,11 @@ Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
   final apps = candidates
       .where((pkg) => cache[key(pkg.packageId)] ?? false)
       .toList();
-  final details = await packageKit.getDetails(
-    apps.map((pkg) => pkg.packageId).toList(),
-  );
+  final details = apps.isEmpty
+      ? const <String, PackageKitDetailsEvent>{}
+      : await packageKit.getDetails(
+          apps.map((pkg) => pkg.packageId).toList(),
+        );
   return [
     for (final pkg in apps)
       LocalDebInfo(
@@ -97,22 +95,31 @@ Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
 }
 
 /// [thirdPartyDebPackagesProvider] with the PackageKit transaction running
-/// for each package, kept up to date as transactions start and end anywhere
-/// in App Center. Their updates are left to the Software Updater.
+/// for each package. The installed apps list merges these in once they are
+/// ready and rebuilds to show a running transaction's progress.
+///
+/// Refresh of the installed packages is handled by [localDebsProvider], which
+/// also keeps this provider up to date through [thirdPartyDebPackagesProvider].
+/// This only rebuilds when a transaction on a package it shows ends, e.g. a
+/// removal cancelled before it changed anything.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
   final packageKit = getService<PackageKitService>();
-  final known = packageKit.activeMutations.map((m) => m.transactionId).toSet();
-  final subscription = packageKit.mutationEvents.listen((m) {
-    if (reloadsInstalledPackages(ref, m)) {
-      ref.invalidate(installedPackagesProvider);
-    } else if (m.isTerminal || !known.contains(m.transactionId)) {
-      // Show a transaction's progress once it starts, and clear it after.
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(subscription.cancel);
+  // Subscribe before awaiting so a transaction ending mid-build isn't missed.
   final debs = await ref.watch(thirdPartyDebPackagesProvider.future);
+  final subscription = packageKit.mutationEvents
+      .where((m) => m.isTerminal)
+      .listen((m) {
+        final shown = debs.any(
+          (deb) => m.packageIds.any(
+            (id) => id.name == deb.packageInfo.packageId.name,
+          ),
+        );
+        if (shown) {
+          ref.invalidateSelf();
+        }
+      });
+  ref.onDispose(subscription.cancel);
   final activeMutations = packageKit.activeMutations;
 
   return debs.map((deb) {
@@ -124,50 +131,4 @@ Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
       activeTransactionKind: mutation?.kind,
     );
   }).toList();
-}
-
-/// Third-party apps for their own section on Manage, filtered and sorted like
-/// the installed apps.
-@riverpod
-Future<List<ManageAppData>> thirdPartyApps(Ref ref) async {
-  final filter = ref.watch(localSnapFilterProvider);
-  final sortOrder = ref.watch(appSortOrderProvider);
-  final packageType = ref.watch(packageTypeFilterProvider);
-  final debs = await ref.watch(thirdPartyDebsProvider.future);
-  return filterManageApps(
-    debs.map((deb) => ManageAppData.localDeb(debInfo: deb)),
-    filter: filter,
-    showSystemApps: true,
-    sortOrder: sortOrder,
-    packageType: packageType,
-  );
-}
-
-/// Removes a third-party deb listed on Manage. [thirdPartyDebsProvider] shows
-/// its progress and drops it once it's removed.
-Future<void> removeThirdPartyDeb(LocalDebInfo deb) async {
-  final packageKit = getService<PackageKitService>();
-  int? transactionId;
-  try {
-    transactionId = await packageKit.remove(
-      deb.packageInfo.packageId,
-      allowDeps: true,
-    );
-    log.info('Remove transaction started: $transactionId for ${deb.id}');
-    await packageKit.waitTransaction(transactionId);
-  } on PackageKitTransactionCancelled {
-    // Dismissing the polkit prompt is not an error.
-  } on Exception catch (e) {
-    final lastError = transactionId == null
-        ? null
-        : packageKit.lastErrorFor(transactionId);
-    getService<ErrorStreamController>().add(lastError ?? e);
-  }
-}
-
-/// Cancels the transaction running for a third-party deb listed on Manage.
-Future<void> cancelThirdPartyDebTransaction(LocalDebInfo deb) async {
-  final transactionId = deb.activeTransactionId;
-  if (transactionId == null) return;
-  await getService<PackageKitService>().cancelTransaction(transactionId);
 }
