@@ -288,6 +288,12 @@ class _InfoBar extends StatelessWidget {
     final displayedVersion = channel == null || channel == 'latest/stable'
         ? version
         : '$channel $version';
+    final packageName = state.formats
+        .firstWhereOrNull((option) => option.sourceId == active.sourceId)
+        ?.packageName;
+    final displayedPackageName = packageName != null && packageName.isNotEmpty
+        ? packageName
+        : kMissingValue;
 
     return Wrap(
       spacing: kPagePadding,
@@ -326,6 +332,14 @@ class _InfoBar extends StatelessWidget {
         _InfoItem(
           label: Text(l10n.appDetailsPackageFormatLabel),
           value: Text(active.format.localize(l10n)),
+        ),
+        _InfoItem(
+          label: Text(l10n.appDetailsPackageNameLabel),
+          value: Text(
+            displayedPackageName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );

@@ -142,6 +142,22 @@ void main() {
     expect(find.text(tester.l10n.appDetailsInstalledSizeLabel), findsNothing);
   });
 
+  testWidgets('shows the deb package name in the info bar', (tester) async {
+    await pumpPage(tester, deb: true);
+    await finishLookup(tester, deb: true);
+
+    expect(find.text(tester.l10n.appDetailsPackageNameLabel), findsOneWidget);
+    expect(find.text('test-app'), findsOneWidget);
+  });
+
+  testWidgets('shows the snap name in the info bar', (tester) async {
+    await pumpPage(tester);
+    await finishLookup(tester);
+
+    expect(find.text(tester.l10n.appDetailsPackageNameLabel), findsOneWidget);
+    expect(find.text('testsnap'), findsOneWidget);
+  });
+
   testWidgets('wraps the page content in a single selection area', (
     tester,
   ) async {
