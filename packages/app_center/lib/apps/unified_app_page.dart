@@ -9,6 +9,7 @@ import 'package:app_center/apps/app_title_bar.dart';
 import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/apps/package_format_dialog.dart';
 import 'package:app_center/apps/uninstall_dependents_dialog.dart';
+import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/constants.dart';
 import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
@@ -203,6 +204,46 @@ class _ActionBar extends ConsumerWidget {
           )
         : null;
 
+    // The uninstall actions of the formats currently installed.
+    final installedActions = [
+      for (final format in state.formats)
+        if (format.installState == InstallState.installed) format.action,
+    ].nonNulls.toList();
+
+    Future<void> runUninstall() async {
+      if (installedActions.length < 2) {
+        final action = installedActions.single;
+        if (!action.enabled) return;
+        await model.execute(
+          action.id,
+          confirmUninstall: (dependents) => confirmUninstallWithDependents(
+            context,
+            appName: state.app.name.valueOrNull ?? state.app.appId,
+            dependents: dependents,
+          ),
+        );
+        return;
+      }
+      final choice = await showUninstallFormatDialog(context, entry);
+      if (!context.mounted || choice == null) return;
+      final actions = [
+        for (final format in state.formats)
+          if (format.installState == InstallState.installed &&
+              format.action != null &&
+              (choice.isBoth || choice.isSingle(format.format)))
+            format.action!,
+      ];
+      if (actions.any((action) => !action.enabled)) return;
+      await model.executeSeveral(
+        [for (final action in actions) action.id],
+        confirmUninstall: (dependents) => confirmUninstallWithDependents(
+          context,
+          appName: state.app.name.valueOrNull ?? state.app.appId,
+          dependents: dependents,
+        ),
+      );
+    }
+
     // The action buttons are not text content; dragging over them should not
     // select their labels.
     return SelectionContainer.disabled(
@@ -229,7 +270,9 @@ class _ActionBar extends ConsumerWidget {
               )
             else if (primary != null)
               YaruSplitButton(
-                onPressed: run(primary),
+                onPressed: primary.kind == ActionKind.uninstall
+                    ? runUninstall
+                    : run(primary),
                 child: Text(
                   primary.kind.localize(l10n),
                   overflow: TextOverflow.ellipsis,
@@ -240,9 +283,9 @@ class _ActionBar extends ConsumerWidget {
                 onPressed: run(action),
                 child: Text(action.kind.localize(l10n)),
               ),
-            if (uninstall != null)
+            if (uninstall != null && primary?.kind != ActionKind.uninstall)
               OutlinedButton(
-                onPressed: run(uninstall),
+                onPressed: runUninstall,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
             if (state.formats.length > 1)
@@ -288,6 +331,15 @@ class _InfoBar extends StatelessWidget {
     final displayedVersion = channel == null || channel == 'latest/stable'
         ? version
         : '$channel $version';
+    final formats = state.formats;
+    // Only formats that are installed are listed; otherwise the active
+    // format is shown, like the legacy pages did.
+    final shownFormats = formats
+        .where((format) => format.installState == InstallState.installed)
+        .toList();
+    final formatLabel = shownFormats.isEmpty
+        ? state.activePackage.format.localize(l10n)
+        : shownFormats.map((format) => format.format.localize(l10n)).join(', ');
 
     return Wrap(
       spacing: kPagePadding,
@@ -325,7 +377,7 @@ class _InfoBar extends StatelessWidget {
         ),
         _InfoItem(
           label: Text(l10n.appDetailsPackageFormatLabel),
-          value: Text(active.format.localize(l10n)),
+          value: Text(formatLabel),
         ),
       ],
     );
