@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/unified_app_page.dart';
+import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -46,10 +48,11 @@ void main() {
     WidgetTester tester, {
     ObservedOperation? activeOperation,
     PackageSourceSnapshot? snap,
-    bool deb = false,
+    PackageSourceSnapshot? deb,
+    bool debEntry = false,
     Widget Function(Widget child)? wrap,
   }) async {
-    final entry = deb ? _debEntry : _entry;
+    final entry = debEntry ? _debEntry : _entry;
     lookup = Completer();
     final backend = FakePackageDetailsBackend();
     final container = createContainer(
@@ -73,19 +76,41 @@ void main() {
         ),
         fakeSnapshotProvider(testDebKey).overrideWith(
           (ref) => AsyncData(
-            createSourceSnapshot(testDebKey, activeOperation: activeOperation),
+            deb ??
+                createSourceSnapshot(
+                  testDebKey,
+                  activeOperation: activeOperation,
+                ),
           ),
         ),
       ],
     );
-    Widget page = UncontrolledProviderScope(
-      container: container,
-      child: UnifiedAppPage(entry: entry),
-    );
+    Widget page = UnifiedAppPage(entry: entry);
     if (wrap != null) {
       page = wrap(page);
     }
-    await tester.pumpApp((_) => page);
+    // Dialogs pushed onto the root Navigator read providers, so the scope
+    // must sit above the MaterialApp.
+    tester.view.physicalSize =
+        (const Size(800, 600) + const Offset(54, 54)) *
+        tester.view.devicePixelRatio;
+    final ubuntuRegular = File('test/fonts/Ubuntu-Regular.ttf');
+    final content = ByteData.view(
+      Uint8List.fromList(ubuntuRegular.readAsBytesSync()).buffer,
+    );
+    final fontLoader = FontLoader('UbuntuRegular')
+      ..addFont(Future.value(content));
+    await fontLoader.load();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData(fontFamily: 'UbuntuRegular'),
+          localizationsDelegates: localizationsDelegates,
+          home: Scaffold(body: Builder(builder: (_) => page)),
+        ),
+      ),
+    );
     await tester.pump();
   }
 
@@ -155,6 +180,109 @@ void main() {
     expect(find.text(tester.l10n.appDetailsInstalledSizeLabel), findsNothing);
   });
 
+  testWidgets('lists the installed formats in the info bar', (tester) async {
+    await pumpPage(
+      tester,
+      snap: createSourceSnapshot(
+        testSnapKey,
+        installState: InstallState.installed,
+      ),
+      deb: createSourceSnapshot(
+        testDebKey,
+        installState: InstallState.installed,
+      ),
+    );
+    await finishLookup(tester, snap: true, deb: true);
+    final l10n = tester.l10n;
+
+    expect(
+      find.text(
+        '${l10n.managePagePackageTypeSnap}, ${l10n.managePagePackageTypeDeb}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('lists one format when only one is installed', (tester) async {
+    await pumpPage(
+      tester,
+      snap: createSourceSnapshot(
+        testSnapKey,
+        installState: InstallState.installed,
+      ),
+      deb: createSourceSnapshot(testDebKey),
+    );
+    await finishLookup(tester, snap: true, deb: true);
+    final l10n = tester.l10n;
+
+    // The app exists in both formats but only the snap is installed, so the
+    // info bar lists just the installed one.
+    expect(
+      find.text(
+        '${l10n.managePagePackageTypeSnap}, ${l10n.managePagePackageTypeDeb}',
+      ),
+      findsNothing,
+    );
+    expect(find.text(l10n.managePagePackageTypeSnap), findsOneWidget);
+  });
+
+  testWidgets('asks which format to uninstall when several are installed', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      snap: createSourceSnapshot(
+        testSnapKey,
+        installState: InstallState.installed,
+      ),
+      deb: createSourceSnapshot(
+        testDebKey,
+        installState: InstallState.installed,
+      ),
+    );
+    await finishLookup(tester, snap: true, deb: true);
+
+    await tester.tap(find.text(tester.l10n.snapActionRemoveLabel));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text(tester.l10n.appDetailsUninstallBothLabel), findsOneWidget);
+    expect(
+      find.text(
+        tester.l10n.appDetailsUninstallChooseMessage('Snap App', 'Deb', 'Snap'),
+      ),
+      findsOneWidget,
+    );
+
+    // Cancel leaves both formats installed.
+    await tester.tap(find.text(tester.l10n.snapActionCancelLabel));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.text(tester.l10n.appDetailsUninstallBothLabel),
+      findsNothing,
+    );
+  });
+
+  testWidgets('uninstalls a single installed format directly', (tester) async {
+    await pumpPage(
+      tester,
+      snap: createSourceSnapshot(
+        testSnapKey,
+        installState: InstallState.installed,
+      ),
+    );
+    await finishLookup(tester);
+
+    await tester.tap(find.text(tester.l10n.snapActionRemoveLabel));
+    await tester.pump();
+
+    // Only one format was installed, so the uninstall ran directly and no
+    // format dialog appeared.
+    expect(find.text(tester.l10n.appDetailsUninstallBothLabel), findsNothing);
+    expect(find.byType(ActiveChangeStatus), findsOneWidget);
+  });
+
   testWidgets('wraps the page content in a single selection area', (
     tester,
   ) async {
@@ -178,8 +306,8 @@ void main() {
   });
 
   testWidgets('deb descriptions join the page selection', (tester) async {
-    await pumpPage(tester, deb: true);
-    await finishLookup(tester, snap: false, deb: true);
+    await pumpPage(tester, debEntry: true);
+    await finishLookup(tester, snap:false, deb: true);
 
     expect(find.byType(Html), findsOneWidget);
     expect(

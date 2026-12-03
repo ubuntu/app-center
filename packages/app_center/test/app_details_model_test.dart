@@ -423,6 +423,58 @@ void main() {
     expect(view().app.name.valueOrNull, 'Snap App');
   });
 
+  test('uninstalls both formats one after the other', () async {
+    final initial = await start(
+      snap: createSourceSnapshot(testSnapKey, installState: _installed),
+      deb: createSourceSnapshot(testDebKey, installState: _installed),
+    );
+    final uninstalls = [
+      for (final format in initial.formats) format.action!,
+    ];
+    expect(uninstalls, hasLength(2));
+
+    final receipts = model().executeSeveral(
+      [for (final action in uninstalls) action.id],
+    );
+    await settle();
+
+    // Only the first uninstall starts, because the coordinator locks the
+    // whole identity while it is running.
+    expect(backend.executed, hasLength(1));
+    expect(backend.executed.single.$1, testSnapKey);
+
+    backend.complete(testSnapKey, OperationOutcome.success);
+    await settle();
+
+    expect(backend.executed, hasLength(2));
+    expect(backend.executed[1].$1, testDebKey);
+    expect(backend.executed[1].$2.kind, OperationKind.remove);
+
+    backend.complete(testDebKey, OperationOutcome.success);
+    expect(await receipts, isA<AcceptedCommand>());
+  });
+
+  test('stops uninstalling both formats when the first fails', () async {
+    final initial = await start(
+      snap: createSourceSnapshot(testSnapKey, installState: _installed),
+      deb: createSourceSnapshot(testDebKey, installState: _installed),
+    );
+
+    final receipts = model().executeSeveral([
+      for (final format in initial.formats) format.action!.id,
+    ]);
+    await settle();
+
+    backend.complete(testSnapKey, OperationOutcome.failed);
+    await settle();
+
+    expect(
+      await receipts,
+      const CommandReceipt.rejected(CommandRejection.failed),
+    );
+    expect(backend.executed, hasLength(1));
+  });
+
   group('uninstall confirmation', () {
     Future<AppDetailsViewState> startInstalled() => start(
       snap: createSourceSnapshot(testSnapKey, installState: _installed),
