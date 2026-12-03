@@ -112,19 +112,21 @@ class _LocalDebActionButtons extends ConsumerWidget {
             label: l10n.snapActionInstallLabel,
           ),
         ],
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.localDebDialogMessage),
-            const SizedBox(height: kPagePadding),
-            Text(
-              l10n.localDebDialogConfirmation,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ],
+        child: SelectionArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.localDebDialogMessage),
+              const SizedBox(height: kPagePadding),
+              Text(
+                l10n.localDebDialogConfirmation,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
         ),
       );
       if (userChoice == _Actions.install) {
