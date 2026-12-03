@@ -34,20 +34,22 @@ Future<void> showErrorDialog({
         label: UbuntuLocalizations.of(context).okLabel,
       ),
     ],
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: titleStyle.fontSize! * 1.5,
-          child: Text(
-            title,
-            style: titleStyle,
+    child: SelectionArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: titleStyle.fontSize! * 1.5,
+            child: Text(
+              title,
+              style: titleStyle,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(message),
-      ],
+          const SizedBox(height: 8),
+          Text(message),
+        ],
+      ),
     ),
     type: type,
   );
@@ -109,17 +111,19 @@ Widget confirmDialogContent(
   BuildContext context, {
   required String title,
   required String message,
-}) => Column(
-  mainAxisSize: MainAxisSize.min,
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Text(
-      title,
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
-    const SizedBox(height: 8),
-    Text(message),
-  ],
+}) => SelectionArea(
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      Text(message),
+    ],
+  ),
 );
 
 Future<void> showChannelSwitchDialog(
