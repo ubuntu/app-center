@@ -183,6 +183,53 @@ class AppDetailsModel extends _$AppDetailsModel {
     }
   }
 
+  /// Runs [actionIds] one after the other, waiting for each to finish.
+  ///
+  /// The coordinator locks every source of an identity, so the operations
+  /// cannot overlap. Execution stops if one of them is rejected or fails.
+  /// Used to uninstall both package formats of an app.
+  Future<CommandReceipt> executeSeveral(
+    List<ActionId> actionIds, {
+    Future<bool> Function(List<String> dependents)? confirmUninstall,
+  }) async {
+    if (actionIds.length <= 1) {
+      return actionIds.isEmpty
+          ? const CommandReceipt.completed()
+          : execute(actionIds.single, confirmUninstall: confirmUninstall);
+    }
+
+    var previous = const CommandReceipt.completed();
+    for (final id in actionIds) {
+      final receipt = await execute(id, confirmUninstall: confirmUninstall);
+      if (receipt is! AcceptedCommand) {
+        // The first rejection or failure aborts the remaining uninstalls.
+        return receipt;
+      }
+      if (!await _waitForOperation(receipt.operationId)) {
+        return const CommandReceipt.rejected(CommandRejection.failed);
+      }
+      previous = receipt;
+    }
+    return previous;
+  }
+
+  /// Whether the tracked operation reached its terminal phase.
+  Future<bool> _waitForOperation(OperationId id) async {
+    // The coordinator notifies listeners but does not expose a stream, so
+    // poll its published state until the operation settles.
+    final deadline = DateTime.now().add(kReconcileTimeout);
+    while (DateTime.now().isBefore(deadline)) {
+      final coordinator = ref.read(packageOperationCoordinatorProvider);
+      for (final op in coordinator) {
+        if (op.id != id) continue;
+        if (op.phase != OperationPhase.done) break;
+        return op.outcome == OperationOutcome.success;
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+    return false;
+  }
+
   Future<void> cancel(OperationId operationId) async {
     await ref
         .read(packageOperationCoordinatorProvider.notifier)
