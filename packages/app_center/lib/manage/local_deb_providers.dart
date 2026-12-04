@@ -87,12 +87,16 @@ Future<Map<String, PackageKitPackageId>> debsWithUpdates(Ref ref) async {
 }
 
 /// Whether the end of [mutation] should reload [installedPackagesProvider]
-/// and [debsWithUpdatesProvider]. A cancelled transaction changed nothing,
-/// and [LocalDebUpdatesModel.updateAll] reloads once its batch is done.
+/// and [debsWithUpdatesProvider]. A cancelled transaction changed nothing, and
+/// [LocalDebUpdatesModel.updateAll] reloads once its own batch of updates is
+/// done — only update transactions are held back that long. A removal or an
+/// install ending mid-batch changed the installed set, so the lists must
+/// follow it right away instead of rebuilding from stale data.
 bool reloadsInstalledPackages(Ref ref, PackageKitMutation mutation) =>
     mutation.isTerminal &&
     mutation.outcome != PackageKitMutationOutcome.cancelled &&
-    ref.read(currentlyUpdatingAllDebsProvider).isEmpty;
+    (mutation.kind != PackageKitMutationKind.update ||
+        ref.read(currentlyUpdatingAllDebsProvider).isEmpty);
 
 /// Aggregates installed deb packages, filtered to only those with Appstream
 /// entries. Third-party debs are listed separately, see

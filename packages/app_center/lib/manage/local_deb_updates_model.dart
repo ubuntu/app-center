@@ -104,9 +104,11 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
   /// and clear the transaction state so the UI doesn't get stuck.
   Future<void> updateDeb(String debId) async {
     if (!state.hasValue) return;
-    final deb = state.value!.firstWhere((d) => d.id == debId);
-    if (deb.updatePackageId == null) return;
-    final transactionId = await _packageKit.update(deb.updatePackageId!);
+    // A reload during the batch (e.g. another package was removed) can rebuild
+    // the list without a deb that no longer has an update to install.
+    final deb = state.value!.where((d) => d.id == debId).firstOrNull;
+    if (deb?.updatePackageId == null) return;
+    final transactionId = await _packageKit.update(deb!.updatePackageId!);
     log.info('Update transaction started: $transactionId for $debId');
     _updateTransactionId(debId, transactionId);
     try {
@@ -176,7 +178,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
         ref.read(errorStreamControllerProvider).add(error);
       }
     }
-    // Transactions ending mid-batch don't reload these, see
+    // Update transactions ending mid-batch don't reload these, see
     // [reloadsInstalledPackages].
     ref.invalidate(installedPackagesProvider);
     ref.invalidate(debsWithUpdatesProvider);

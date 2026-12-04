@@ -100,13 +100,14 @@ Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
 ///
 /// Refresh of the installed packages is handled by [localDebsProvider], which
 /// also keeps this provider up to date through [thirdPartyDebPackagesProvider].
-/// This only rebuilds when a transaction on a package it shows ends, e.g. a
-/// removal cancelled before it changed anything.
+/// This only rebuilds when a transaction on a package it shows ends without
+/// changing the installed set, e.g. a removal cancelled before it did anything.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
   final packageKit = getService<PackageKitService>();
-  // Subscribe before awaiting so a transaction ending mid-build isn't missed.
-  final debs = await ref.watch(thirdPartyDebPackagesProvider.future);
+  var debs = const <LocalDebInfo>[];
+  // Subscribe before awaiting so the cleanup is registered even if this
+  // provider is disposed while the packages are still being discovered.
   final subscription = packageKit.mutationEvents
       .where((m) => m.isTerminal)
       .listen((m) {
@@ -120,6 +121,7 @@ Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
         }
       });
   ref.onDispose(subscription.cancel);
+  debs = await ref.watch(thirdPartyDebPackagesProvider.future);
   final activeMutations = packageKit.activeMutations;
 
   return debs.map((deb) {

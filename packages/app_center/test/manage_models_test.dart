@@ -541,6 +541,83 @@ void main() {
 
       verify(errors.add(isA<PackageKitTransactionError>())).called(1);
     });
+
+    test('disposing mid-load cancels the transaction subscription', () async {
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [chromePackage],
+      );
+      final mutations = StreamController<PackageKitMutation>.broadcast();
+      addTearDown(mutations.close);
+      when(packageKit.mutationEvents).thenAnswer((_) => mutations.stream);
+      final discovery = Completer<List<LocalDebInfo>>();
+      final container = createContainer(
+        overrides: [
+          thirdPartyDebPackagesProvider.overrideWith((ref) => discovery.future),
+        ],
+      );
+      container.listen(thirdPartyDebsProvider, (_, _) {});
+      await pumpEventQueue();
+      expect(mutations.hasListener, isTrue);
+
+      // Leaving Manage while the third-party debs are still being discovered.
+      container.dispose();
+      discovery.complete([]);
+      await pumpEventQueue();
+
+      expect(mutations.hasListener, isFalse);
+      // A transaction ending later must be ignored rather than throw.
+      mutations.add(
+        removalOf(chromePackage, PackageKitMutationOutcome.success),
+      );
+      await pumpEventQueue();
+    });
+
+    test('a removal mid-batch drops the deb from the installed list', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      final packageKit = createMockPackageKitService(
+        packageFiles: chromeFiles,
+        availableUpdates: [
+          const PackageKitPackageEvent(
+            info: PackageKitInfo.available,
+            packageId: PackageKitPackageId(name: 'gimp', version: '2.11'),
+            summary: 'GIMP update',
+          ),
+        ],
+      );
+      // The removal takes the package out of the installed set.
+      var installed = [gimpPackage, chromePackage];
+      when(
+        packageKit.getInstalledPackages(),
+      ).thenAnswer((_) async => installed);
+      final emitMutation = stubMutationEvents(packageKit);
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      // The merged third-party list arrives just after the initial build.
+      await pumpEventQueue();
+      expect(
+        (await container.read(installedAppsProvider.future)).map((a) => a.name),
+        ['google-chrome-stable'],
+      );
+
+      // "Update all" is running when the deb is removed from another tile.
+      container.read(currentlyUpdatingAllDebsProvider.notifier).state = [
+        'gimp',
+      ];
+      installed = [gimpPackage];
+      final remove = container
+          .read(installedAppsProvider.notifier)
+          .removeDeb('google-chrome-stable');
+      emitMutation(removalOf(chromePackage, PackageKitMutationOutcome.success));
+      await remove;
+      await pumpEventQueue();
+
+      expect(await container.read(installedAppsProvider.future), isEmpty);
+    });
   });
 
   group('localDebUpdatesModel provider', () {
