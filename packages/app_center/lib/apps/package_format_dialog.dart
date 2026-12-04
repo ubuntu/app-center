@@ -162,12 +162,7 @@ class _FormatTable extends ConsumerStatefulWidget {
 
 class _FormatTableState extends ConsumerState<_FormatTable> {
   final _selectedChannels = <String, String>{};
-  // Only stores explicit user choices; rows without one use the default below.
-  final _toggled = <String, bool>{};
-
-  // A lone format has nothing to compare against, so show its details.
-  bool _isExpanded(FormatOption option) =>
-      _toggled[option.sourceId] ?? widget.state.formats.length == 1;
+  final _expanded = <String>{};
 
   Widget _cell(Widget child) =>
       Padding(padding: const EdgeInsets.all(kSpacing), child: child);
@@ -305,12 +300,16 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
         ? target.confinement
         : option.confinement.valueOrNull;
 
-    final expanded = _isExpanded(option);
+    final expanded = _expanded.contains(option.sourceId);
 
     return YaruExpandable(
       key: ValueKey(option.sourceId),
       isExpanded: expanded,
-      onChange: (value) => setState(() => _toggled[option.sourceId] = value),
+      onChange: (value) => setState(
+        () => value
+            ? _expanded.add(option.sourceId)
+            : _expanded.remove(option.sourceId),
+      ),
       // YaruExpandable turns its icon a quarter; this adds another for down/up.
       expandIcon: AnimatedRotation(
         turns: expanded ? .25 : 0,
@@ -461,21 +460,17 @@ class _PackageDetails extends StatelessWidget {
     };
     final access = confinement?.localizeTooltip(l10n);
 
-    Widget item(String label, Widget value) => Flexible(
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.hintColor,
-              ),
-            ),
-            value,
-          ],
-        ),
+    Widget item(String label, Widget value) => SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+          ),
+          value,
+        ],
       ),
     );
 

@@ -151,40 +151,6 @@ void main() {
     expect(find.text(l10n.appConfinementUnrestrictedTooltip), findsOneWidget);
   });
 
-  testWidgets('expands the details by default for a single format', (
-    tester,
-  ) async {
-    await pumpDialog(
-      tester,
-      snap: createSourceSnapshot(testSnapKey),
-      deb: createSourceSnapshot(testDebKey),
-      hasDeb: false,
-    );
-    final l10n = tester.l10n;
-    Finder details(String sourceId) => find.descendant(
-      of: find.byKey(ValueKey(sourceId)),
-      matching: find.byType(AnimatedCrossFade),
-    );
-
-    // With a single format to compare, the details start expanded.
-    expect(
-      tester.widget<AnimatedCrossFade>(details('snap:testsnap')).crossFadeState,
-      CrossFadeState.showFirst,
-    );
-    final links = tester
-        .widgetList<HyperlinkText>(find.byType(HyperlinkText))
-        .map((link) => link.link);
-    expect(links, contains('https://snapcraft.io/testsnap'));
-
-    // The user can still collapse it.
-    await tester.tap(find.text(l10n.managePagePackageTypeSnap));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<AnimatedCrossFade>(details('snap:testsnap')).crossFadeState,
-      CrossFadeState.showSecond,
-    );
-  });
-
   testWidgets('explains the publisher badge', (tester) async {
     await pumpDialog(
       tester,
