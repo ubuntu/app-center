@@ -5,6 +5,7 @@ import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/app_providers.dart';
+import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/manage_app_data.dart';
@@ -129,6 +130,7 @@ class ManagePage extends ConsumerWidget {
         ),
 
         appUpdatesModel.when(
+          skipLoadingOnReload: true,
           data: (updates) {
             return SliverList.builder(
               itemCount: updates.length,
@@ -202,6 +204,8 @@ class ManagePage extends ConsumerWidget {
           builder: (context, ref, child) {
             final installedAppsModel = ref.watch(installedAppsProvider);
             return installedAppsModel.when(
+              // Keep the list while it refreshes after a transaction.
+              skipLoadingOnReload: true,
               data: (apps) => SliverList.builder(
                 itemCount: apps.length,
                 itemBuilder: (context, index) => ManageAppTile(

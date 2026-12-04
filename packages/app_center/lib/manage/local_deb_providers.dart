@@ -2,6 +2,7 @@ import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,17 +11,29 @@ import 'package:ubuntu_service/ubuntu_service.dart';
 part 'local_deb_providers.freezed.dart';
 part 'local_deb_providers.g.dart';
 
+/// Tracks the IDs of debs currently being updated by
+/// `LocalDebUpdatesModel.updateAll`. Empty when no bulk update is in progress.
+///
+/// Lives here rather than in `local_deb_updates_model.dart` so the providers
+/// below can read it without importing that model back, which would be a cycle.
+final currentlyUpdatingAllDebsProvider = StateProvider<List<String>>((_) => []);
+
+/// Tracks whether a silent deb updates check is in progress.
+final isSilentlyCheckingDebUpdatesProvider = StateProvider<bool>((_) => false);
+
 /// Information about a locally installed deb package.
 ///
 /// This local representation batches data fetching for all installed debs,
 /// avoiding the per-package API calls that the deb model would require.
 ///
 /// Combines data from multiple sources:
-/// - [component]: Appstream metadata (name, icon, description)
+/// - [component]: Appstream metadata (name, icon, description), null for
+///   third-party debs
 /// - [packageInfo]: PackageKit package info (version, architecture)
 /// - [details]: PackageKit details (size, description) - fetched separately
 /// - [updateVersion]: Available update version, if any
-/// - [activeTransactionId]: Tracks ongoing install/remove/update operations
+/// - [activeTransactionId] and [activeTransactionKind]: Track an ongoing
+///   install/remove/update operation
 @freezed
 abstract class LocalDebInfo with _$LocalDebInfo {
   factory LocalDebInfo({
@@ -30,6 +43,7 @@ abstract class LocalDebInfo with _$LocalDebInfo {
     PackageKitPackageId? updatePackageId,
     PackageKitDetailsEvent? details,
     int? activeTransactionId,
+    PackageKitMutationKind? activeTransactionKind,
   }) = _LocalDebInfo;
 
   const LocalDebInfo._();
@@ -72,14 +86,6 @@ Future<List<PackageKitPackageEvent>> installedPackages(Ref ref) async {
   return packageKit.getInstalledPackages();
 }
 
-/// Returns a map of package name -> Appstream component.
-@riverpod
-Future<Map<String, AppstreamComponent>> componentsByPackage(Ref ref) async {
-  final appstream = getService<AppstreamService>();
-  await appstream.init();
-  return appstream.getComponentsByPackage();
-}
-
 /// Returns a map of package name -> update package ID.
 @riverpod
 Future<Map<String, PackageKitPackageId>> debsWithUpdates(Ref ref) async {
@@ -90,47 +96,76 @@ Future<Map<String, PackageKitPackageId>> debsWithUpdates(Ref ref) async {
   return {for (final u in updates) u.packageId.name: u.packageId};
 }
 
-/// Fetches detailed package information (size, description, etc.).
-@riverpod
-Future<Map<String, PackageKitDetailsEvent>> packageDetails(
-  Ref ref,
-  List<PackageKitPackageId> packageIds,
-) async {
-  if (packageIds.isEmpty) return {};
-  final packageKit = getService<PackageKitService>();
-  return packageKit.getDetails(packageIds);
-}
+/// Whether the end of [mutation] should reload [installedPackagesProvider]
+/// and [debsWithUpdatesProvider]. A cancelled transaction changed nothing, and
+/// `LocalDebUpdatesModel.updateAll` reloads once its own batch of updates is
+/// done — only update transactions are held back that long. A removal or an
+/// install ending mid-batch changed the installed set, so the lists must
+/// follow it right away instead of rebuilding from stale data.
+bool reloadsInstalledPackages(Ref ref, PackageKitMutation mutation) =>
+    mutation.isTerminal &&
+    mutation.outcome != PackageKitMutationOutcome.cancelled &&
+    (mutation.kind != PackageKitMutationKind.update ||
+        ref.read(currentlyUpdatingAllDebsProvider).isEmpty);
 
-/// Aggregates installed deb packages, filtered to only those with Appstream entries.
+/// Aggregates installed deb packages, filtered to only those with Appstream
+/// entries. Third-party debs are listed separately, see
+/// `thirdPartyDebsProvider`.
 ///
 /// Combines data from:
 /// 1. [installedPackagesProvider] - all installed packages
 /// 2. [componentsByPackageProvider] - filters to packages with Appstream entries
 /// 3. [debsWithUpdatesProvider] - update version info
-/// 4. [packageDetailsProvider] - size and description
+/// 4. PackageKit details - size and description
+///
+/// Refreshes when any PackageKit transaction ends, wherever in App Center it
+/// was started.
 @riverpod
 Future<List<LocalDebInfo>> localDebs(Ref ref) async {
-  final installed = await ref.watch(installedPackagesProvider.future);
-  final componentsByPkg = await ref.watch(componentsByPackageProvider.future);
-  final updatesMap = await ref.watch(debsWithUpdatesProvider.future);
+  final packageKit = getService<PackageKitService>();
+  var debs = const <LocalDebInfo>[];
+  // Subscribe before awaiting so a transaction ending mid-build isn't missed.
+  final subscription = packageKit.mutationEvents
+      .where((m) => m.isTerminal)
+      .listen((m) {
+        if (reloadsInstalledPackages(ref, m)) {
+          ref.invalidate(installedPackagesProvider);
+          ref.invalidate(debsWithUpdatesProvider);
+        } else if (debs.any((d) => d.activeTransactionId == m.transactionId)) {
+          // Nothing changed, but the list still shows the transaction.
+          ref.invalidateSelf();
+        }
+      });
+  ref.onDispose(subscription.cancel);
+  final installedFuture = ref.watch(installedPackagesProvider.future);
+  final componentsFuture = ref.watch(componentsByPackageProvider.future);
+  final updatesFuture = ref.watch(debsWithUpdatesProvider.future);
+  final installed = await installedFuture;
+  final componentsByPkg = await componentsFuture;
+  final updatesMap = await updatesFuture;
 
-  // Filter to packages with Appstream entries
   final guiPackages = installed
       .where((pkg) => componentsByPkg.containsKey(pkg.packageId.name))
       .toList();
+  final details = await packageKit.getDetails(
+    guiPackages.map((p) => p.packageId).toList(),
+  );
+  // A rebuild mid-transaction must keep the progress and Cancel controls.
+  final activeMutations = packageKit.activeMutations;
 
-  final packageIds = guiPackages.map((p) => p.packageId).toList();
-  final details = await ref.watch(packageDetailsProvider(packageIds).future);
-
-  return guiPackages.map((pkg) {
+  debs = guiPackages.map((pkg) {
     final name = pkg.packageId.name;
-    final component = componentsByPkg[name];
+    final component = componentsByPkg[name]!;
+    final mutation = activeMutations.firstWhereOrNull((m) => m.affects(name));
     return LocalDebInfo(
-      id: component?.id ?? name,
+      id: component.id,
       packageInfo: pkg,
       component: component,
       details: details[name],
       updatePackageId: updatesMap[name],
+      activeTransactionId: mutation?.transactionId,
+      activeTransactionKind: mutation?.kind,
     );
   }).toList();
+  return debs;
 }
