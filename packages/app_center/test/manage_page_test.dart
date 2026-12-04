@@ -448,7 +448,9 @@ void main() {
       await pumpManagePage(
         tester,
         overrides: [
-          currentlyRefreshAllSnapsProvider.overrideWith((_) => ['firefox']),
+          currentlyRefreshAllSnapsProvider.overrideWith(
+            (_) => (changeId: null, snapNames: ['firefox']),
+          ),
         ],
       );
 
@@ -559,7 +561,7 @@ void main() {
     final container = createContainer(
       overrides: [
         ...debProviderOverrides,
-        launchProvider.overrideWith((_, __) => createMockSnapLauncher()),
+        launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
         activeChangeProvider.overrideWithBuild((_, _) => mockChange),
         currentlyRefreshAllSnapsProvider.overrideWith(
           (_) => (changeId: mockChange.id, snapNames: [snapName]),

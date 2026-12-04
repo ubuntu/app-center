@@ -21,7 +21,7 @@ import 'package:yaru/yaru.dart';
 VoidCallback? _checkForUpdates(WidgetRef ref) {
   final appUpdatesModel = ref.watch(appUpdatesProvider);
   final cannotRun =
-      ref.watch(currentlyRefreshAllSnapsProvider).isNotEmpty ||
+      ref.watch(currentlyRefreshAllSnapsProvider).snapNames.isNotEmpty ||
       ref.watch(currentlyUpdatingAllDebsProvider).isNotEmpty ||
       appUpdatesModel.hasError ||
       appUpdatesModel.isLoading ||
