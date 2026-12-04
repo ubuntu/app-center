@@ -89,8 +89,12 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> finishLookup(WidgetTester tester, {bool deb = false}) async {
-    lookup.complete(createResolvedIdentity(snap: !deb, deb: deb));
+  Future<void> finishLookup(
+    WidgetTester tester, {
+    bool snap = true,
+    bool deb = false,
+  }) async {
+    lookup.complete(createResolvedIdentity(snap: snap, deb: deb));
     // The icon's loading shimmer never stops, so pumpAndSettle would time out.
     await tester.pump();
     await tester.pump();
@@ -109,6 +113,15 @@ void main() {
 
     expect(find.byType(YaruCircularProgressIndicator), findsNothing);
     expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
+    // A single package format leaves nothing to choose from.
+    expect(find.byIcon(YaruIcons.view_more), findsNothing);
+  });
+
+  testWidgets('shows the format menu for several formats', (tester) async {
+    await pumpPage(tester);
+
+    await finishLookup(tester, snap: true, deb: true);
+
     expect(find.byIcon(YaruIcons.view_more), findsOneWidget);
   });
 
@@ -166,7 +179,7 @@ void main() {
 
   testWidgets('deb descriptions join the page selection', (tester) async {
     await pumpPage(tester, deb: true);
-    await finishLookup(tester, deb: true);
+    await finishLookup(tester, snap: false, deb: true);
 
     expect(find.byType(Html), findsOneWidget);
     expect(
@@ -176,6 +189,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    // With a single package format there is nothing to choose, so the
+    // "choose package format" menu is hidden.
+    expect(find.byIcon(YaruIcons.view_more), findsNothing);
   });
 
   testWidgets('action buttons are excluded from the selection', (tester) async {
