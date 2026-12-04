@@ -1,8 +1,8 @@
 import 'package:app_center/appstream/appstream.dart';
-import 'package:app_center/manage/local_deb_updates_model.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,6 +10,16 @@ import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'local_deb_providers.freezed.dart';
 part 'local_deb_providers.g.dart';
+
+/// Tracks the IDs of debs currently being updated by
+/// `LocalDebUpdatesModel.updateAll`. Empty when no bulk update is in progress.
+///
+/// Lives here rather than in `local_deb_updates_model.dart` so the providers
+/// below can read it without importing that model back, which would be a cycle.
+final currentlyUpdatingAllDebsProvider = StateProvider<List<String>>((_) => []);
+
+/// Tracks whether a silent deb updates check is in progress.
+final isSilentlyCheckingDebUpdatesProvider = StateProvider<bool>((_) => false);
 
 /// Information about a locally installed deb package.
 ///
@@ -88,7 +98,7 @@ Future<Map<String, PackageKitPackageId>> debsWithUpdates(Ref ref) async {
 
 /// Whether the end of [mutation] should reload [installedPackagesProvider]
 /// and [debsWithUpdatesProvider]. A cancelled transaction changed nothing, and
-/// [LocalDebUpdatesModel.updateAll] reloads once its own batch of updates is
+/// `LocalDebUpdatesModel.updateAll` reloads once its own batch of updates is
 /// done — only update transactions are held back that long. A removal or an
 /// install ending mid-batch changed the installed set, so the lists must
 /// follow it right away instead of rebuilding from stale data.

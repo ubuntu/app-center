@@ -51,6 +51,31 @@ bool _isUserCancellation(PackageKitError code) =>
     code == PackageKitError.notAuthorized ||
     code == PackageKitError.transactionCancelled;
 
+/// The error to report when a transaction fails: the error PackageKit itself
+/// reported for [transactionId], since that carries the failure code and
+/// details, falling back to [error] when PackageKit reported none.
+///
+/// Failures that started before a transaction existed (D-Bus, activation) are
+/// wrapped in a [PackageKitServiceError], the only shape the error dialog can
+/// describe — other types would surface as a bare "unknown error".
+Object transactionFailureError(
+  PackageKitService packageKit,
+  int? transactionId,
+  Exception error,
+) {
+  final lastError = transactionId == null
+      ? null
+      : packageKit.lastErrorFor(transactionId);
+  if (lastError != null) return lastError;
+  return switch (error) {
+    PackageKitServiceError() || PackageKitTransactionError() => error,
+    _ => PackageKitServiceError(
+      code: PackageKitError.internalError,
+      details: error.toString(),
+    ),
+  };
+}
+
 enum PackageKitMutationKind { install, remove, update, installLocal }
 
 enum PackageKitMutationOutcome { success, failed, cancelled }

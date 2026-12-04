@@ -168,13 +168,14 @@ class InstalledApps extends _$InstalledApps {
     if (!state.hasValue) return;
     final app = _allApps.firstWhere((a) => a.id == debId);
     final debInfo = (app as ManageDebData).debInfo;
-    final transactionId = await _packageKit.remove(
-      debInfo.packageInfo.packageId,
-      allowDeps: true,
-    );
-    log.info('Remove transaction started: $transactionId for $debId');
-    _updateDebTransactionId(debId, transactionId);
+    int? transactionId;
     try {
+      transactionId = await _packageKit.remove(
+        debInfo.packageInfo.packageId,
+        allowDeps: true,
+      );
+      log.info('Remove transaction started: $transactionId for $debId');
+      _updateDebTransactionId(debId, transactionId);
       await _packageKit.waitTransaction(transactionId);
       log.info('Remove transaction completed: $transactionId for $debId');
       _removeDebFromList(debId);
@@ -182,7 +183,8 @@ class InstalledApps extends _$InstalledApps {
       // Dismissing the polkit prompt is not an error.
     } on Exception catch (e) {
       log.warning('Remove transaction failed: $transactionId for $debId: $e');
-      ref.read(errorStreamControllerProvider).add(e);
+      final failure = transactionFailureError(_packageKit, transactionId, e);
+      ref.read(errorStreamControllerProvider).add(failure);
     } finally {
       // Always clear the transaction state, even if cancelled or failed
       _updateDebTransactionId(debId, null);

@@ -112,20 +112,8 @@ class LocalDebModel extends _$LocalDebModel {
     } on PackageKitTransactionCancelled {
       // Dismissing the polkit prompt is not an error.
     } on Exception catch (e) {
-      final lastError = transactionId != null
-          ? packageKit.lastErrorFor(transactionId)
-          : null;
-      ref.read(errorStreamControllerProvider).add(
-        switch (e) {
-          _ when lastError != null => lastError,
-          PackageKitServiceError() || PackageKitTransactionError() => e,
-          // Only the PackageKit types above get an error dialog.
-          _ => PackageKitServiceError(
-            code: PackageKitError.internalError,
-            details: e.toString(),
-          ),
-        },
-      );
+      final failure = transactionFailureError(packageKit, transactionId, e);
+      ref.read(errorStreamControllerProvider).add(failure);
     } finally {
       _busy = false;
       ref.invalidateSelf();

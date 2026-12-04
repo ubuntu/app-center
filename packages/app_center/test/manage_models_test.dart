@@ -506,40 +506,82 @@ void main() {
       expect(chrome.activeTransactionId, isNull);
     });
 
-    test('a failed removal is reported', () async {
+    test('a failed removal reports the PackageKit error', () async {
       registerMockSnapdService(installedSnaps: []);
-      createMockAppstreamService();
+      createMockAppstreamService(
+        components: [
+          gimpComponent(),
+          createAppstreamComponent(
+            id: 'inkscape',
+            name: 'Inkscape',
+            packageName: 'inkscape',
+          ),
+        ],
+      );
+      const inkscapePackage = PackageKitPackageEvent(
+        info: PackageKitInfo.installed,
+        packageId: PackageKitPackageId(name: 'inkscape', version: '1.2'),
+        summary: 'Vector Graphics Editor',
+      );
       final packageKit = createMockPackageKitService(
-        installedPackages: [chromePackage],
-        packageFiles: chromeFiles,
+        installedPackages: [gimpPackage, inkscapePackage],
+      );
+      var removals = 0;
+      when(packageKit.remove(any, allowDeps: anyNamed('allowDeps'))).thenAnswer(
+        (_) async => 7 + removals++,
       );
       when(packageKit.waitTransaction(any)).thenAnswer(
         (_) async => throw PackageKitTransactionError('removal failed'),
       );
+      // What PackageKit reported is more useful than the generic exit message.
+      const failure = PackageKitServiceError(
+        code: PackageKitError.internalError,
+        details: 'The package could not be removed',
+      );
+      when(packageKit.lastErrorFor(7)).thenReturn(failure);
       // ignore: close_sinks
       final errors = registerMockErrorStreamControllerService();
       final container = createContainer(
-        overrides: [
-          thirdPartyDebsProvider.overrideWith(
-            (ref) async => [
-              LocalDebInfo(
-                id: 'google-chrome-stable',
-                packageInfo: chromePackage,
-              ),
-            ],
-          ),
-        ],
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
       );
       container.listen(installedAppsProvider, (_, _) {});
       await container.read(installedAppsProvider.future);
-      // The merged third-party list arrives just after the initial build.
-      await pumpEventQueue();
 
+      await container.read(installedAppsProvider.notifier).removeDeb('gimp');
+      verify(errors.add(failure)).called(1);
+
+      // Without an error from PackageKit the thrown one is reported as is.
       await container
           .read(installedAppsProvider.notifier)
-          .removeDeb('google-chrome-stable');
-
+          .removeDeb('inkscape');
       verify(errors.add(isA<PackageKitTransactionError>())).called(1);
+    });
+
+    test('a removal that cannot start reports an error', () async {
+      registerMockSnapdService(installedSnaps: []);
+      createMockAppstreamService(components: [gimpComponent()]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [gimpPackage],
+      );
+      when(
+        packageKit.remove(any, allowDeps: anyNamed('allowDeps')),
+      ).thenAnswer((_) async => throw Exception('PackageKit is not available'));
+      // ignore: close_sinks
+      final errors = registerMockErrorStreamControllerService();
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+
+      await container.read(installedAppsProvider.notifier).removeDeb('gimp');
+
+      final reported = verify(errors.add(captureAny)).captured.single;
+      expect(reported, isA<PackageKitServiceError>());
+      expect(
+        (reported as PackageKitServiceError).details,
+        contains('not available'),
+      );
     });
 
     test('disposing mid-load cancels the transaction subscription', () async {
@@ -630,22 +672,6 @@ void main() {
         ],
       );
       final updates = await container.read(localDebUpdatesModelProvider.future);
-      expect(updates, isEmpty);
-    });
-
-    test('removeFromList removes a deb', () async {
-      final container = createContainer(
-        overrides: [
-          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
-        ],
-      );
-      var updates = await container.read(localDebUpdatesModelProvider.future);
-      expect(updates, hasLength(1));
-
-      container
-          .read(localDebUpdatesModelProvider.notifier)
-          .removeFromList('inkscape');
-      updates = container.read(localDebUpdatesModelProvider).value!;
       expect(updates, isEmpty);
     });
   });
