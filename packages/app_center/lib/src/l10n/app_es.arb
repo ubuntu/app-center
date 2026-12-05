@@ -586,5 +586,45 @@
             }
         }
     },
-    "appDetailsPackageSourceLabel": "Fuente"
+    "appDetailsPackageSourceLabel": "Fuente",
+    "managePageCancelActionSemanticLabel": "Cancelar {action} para {appName}",
+    "@managePageCancelActionSemanticLabel": {
+        "placeholders": {
+            "action": {
+                "type": "String"
+            },
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledSizeLabel": "Tamaño instalado",
+    "appDetailsChoosePackageFormatAction": "Elija un formato del paquete…",
+    "appDetailsChoosePackageFormatTitle": "Elija un formato de paquete",
+    "appDetailsVerifiedPublisherSemanticLabel": "Distribuidor verificado",
+    "appDetailsStarredPublisherSemanticLabel": "Distribuidor destacado",
+    "appDetailsVerifiedPublisherTooltip": "Distribuidor verificado: una organización confiada verificada por Canonical para lanzar snaps genuinos y bien mantenidos.",
+    "appDetailsStarredPublisherTooltip": "Editor destacado: un miembro de la comunidad de confianza reconocido por Canonical por publicar instantáneas de alta calidad.",
+    "appDetailsInstalledAsFormat": "Ya instalado como {format}",
+    "@appDetailsInstalledAsFormat": {
+        "placeholders": {
+            "format": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledAsTwoFormats": "{first} y {second} ambos están instalados",
+    "@appDetailsInstalledAsTwoFormats": {
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsInstalledAsMultipleFormats": "Instalado como múltiples formatos del paquete",
+    "appDetailsPackageNameLabel": "Nombre del paquete",
+    "appDetailsPackageDetailsLabel": "Detalles del paquete"
 }
