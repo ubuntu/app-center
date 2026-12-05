@@ -43,7 +43,8 @@ class ManageAppTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final border = BorderSide(color: Theme.of(context).colorScheme.outline);
-    final dateTimeSinceUpdate = app.installDate != null
+    // Hide the date in the updates section, where it is ambiguous
+    final dateTimeSinceUpdate = app.installDate != null && !showOnlyUpdate
         ? DateTime.now().difference(app.installDate!)
         : null;
     const radius = Radius.circular(8);
