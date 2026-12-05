@@ -234,6 +234,41 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('updates section tile does not show the install date', (
+    tester,
+  ) async {
+    final snap = createSnap(
+      name: 'firefox',
+      title: 'Firefox',
+      version: '1.0',
+      channel: 'latest/stable',
+      installDate: DateTime.now().subtract(const Duration(days: 35)),
+    );
+    registerMockSnapdService(
+      installedSnaps: [snap],
+      refreshableSnaps: [snap],
+    );
+
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          ...debProviderOverrides,
+          launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+        child: const ManagePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final updatedLabel = DateTime.now()
+        .difference(snap.installDate!)
+        .managePageUpdateSinceDateTimeAgo(tester.l10n);
+
+    expect(find.snapTile('Firefox'), findsOneWidget);
+    expect(find.text(updatedLabel), findsNothing);
+  });
+
   testWidgets(
     'installed app tile gives action buttons their own focus border',
     (
