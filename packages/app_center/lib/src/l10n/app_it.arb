@@ -637,5 +637,9 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "appDetailsVerifiedPublisherTooltip": "Editore verificato: un'organizzazione di fiducia verificata da Canonical per pubblicare veri e propri snap.",
+    "appDetailsStarredPublisherTooltip": "Editore stellato: un membro della comunità di fiducia riconosciuto da Canonical per la pubblicazione di snap di alta qualità.",
+    "appDetailsPackageNameLabel": "Nome del pacchetto",
+    "appDetailsPackageDetailsLabel": "Dettagli del pacchetto"
 }
