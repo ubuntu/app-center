@@ -441,7 +441,7 @@
     "driversPageNoPackagesMessage": "Aucun paquet ne fournit de pilotes pour ce périphérique",
     "driversPageDeviceClassGraphics": "Graphique",
     "driversPageDeviceClassStorage": "Stockage",
-    "driversPageBranchProduction": "Création",
+    "driversPageBranchProduction": "Production",
     "driversPageVersionLabel": "Version {version}",
     "@driversPageVersionLabel": {
         "placeholders": {
@@ -573,7 +573,7 @@
     "appDetailsChoosePackageFormatTitle": "Choisissez le format de paquet",
     "appDetailsPackageSourceLabel": "Source",
     "appDetailsVerifiedPublisherSemanticLabel": "Éditeur vérifié",
-    "appDetailsStarredPublisherSemanticLabel": "Éditeur évalué",
+    "appDetailsStarredPublisherSemanticLabel": "Éditeur étoilé",
     "appDetailsPackageSourceSnapStore": "Centre d'applications Snap",
     "appDetailsPackageSourceUbuntuArchive": "Archive Ubuntu",
     "appDetailsInstalledAsFormat": "Déjà installé en {format}",
@@ -633,5 +633,6 @@
     },
     "appDetailsVerifiedPublisherTooltip": "Éditeur vérifié : une organisation de confiance vérifiée par Canonical, pour publier des snaps authentiques et bien entretenus.",
     "appDetailsPackageNameLabel": "Nom paquet",
-    "appDetailsPackageDetailsLabel": "Détails paquet"
+    "appDetailsPackageDetailsLabel": "Détails paquet",
+    "appDetailsStarredPublisherTooltip": "Éditeur étoilé : un membre de confiance reconnu par Canonical pour la publication de snaps de haute qualité."
 }
