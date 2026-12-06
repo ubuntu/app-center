@@ -175,6 +175,15 @@
     },
     "managePagePackageTypeDeb": "Deb",
     "managePageUpdateAllLabel": "Update all",
+    "managePageUpdatedLessThanAnHourAgo": "Updated less than an hour ago",
+    "managePageUpdatedHoursAgo": "Updated {n, plural, =1{{n} hour} other{{n} hours}} ago",
+    "@managePageUpdatedHoursAgo": {
+        "placeholders": {
+            "n": {
+                "type": "int"
+            }
+        }
+    },
     "managePageUpdatedDaysAgo": "Updated {n, plural, =1{{n} day} other{{n} days}} ago",
     "@managePageUpdatedDaysAgo": {
         "placeholders": {
