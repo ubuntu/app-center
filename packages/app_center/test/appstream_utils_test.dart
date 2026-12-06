@@ -5,6 +5,45 @@ import 'package:appstream/appstream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('AppstreamComponent.getLocalizedDeveloperName', () {
+    const locale = Locale('sk', 'SK');
+
+    test('falls back to the default developer name', () {
+      const component = AppstreamComponent(
+        id: 'org.example.App',
+        type: AppstreamComponentType.desktopApplication,
+        package: 'example-app',
+        name: {'C': 'Example', 'sk': 'Príklad'},
+        summary: {'C': 'Example application'},
+        developerName: {'C': 'Example Developer'},
+      );
+
+      expect(
+        component.getLocalizedDeveloperName(locale: locale),
+        equals('Example Developer'),
+      );
+    });
+
+    test('uses the localized developer name independently of app name', () {
+      const component = AppstreamComponent(
+        id: 'org.example.App',
+        type: AppstreamComponentType.desktopApplication,
+        package: 'example-app',
+        name: {'C': 'Example'},
+        summary: {'C': 'Example application'},
+        developerName: {
+          'C': 'Example Developer',
+          'sk': 'Vývojár aplikácie',
+        },
+      );
+
+      expect(
+        component.getLocalizedDeveloperName(locale: locale),
+        equals('Vývojár aplikácie'),
+      );
+    });
+  });
+
   group('AppstreamComponent.iconName', () {
     final testCases =
         <
