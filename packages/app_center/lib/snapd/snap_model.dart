@@ -161,25 +161,46 @@ class SnapModel extends _$SnapModel {
     final storeSnap = snapData.storeSnap;
     final selectedChannel = channel ?? snapData.selectedChannel;
 
-    final changeId = await _snapd.refresh(
-      snapData.name,
-      channel: selectedChannel,
-      classic:
-          storeSnap!.channels[selectedChannel]!.confinement ==
-          SnapConfinement.classic,
-    );
-    _updateChangeId(changeId);
-    return _listenUntilDone(changeId, ref).then((completedSuccessfully) {
+    try {
+      final changeId = await _snapd.refresh(
+        snapData.name,
+        channel: selectedChannel,
+        classic:
+            storeSnap!.channels[selectedChannel]!.confinement ==
+            SnapConfinement.classic,
+      );
+      _updateChangeId(changeId);
+      final completedSuccessfully = await _listenUntilDone(changeId, ref);
       if (removeFromList && completedSuccessfully) {
         ref
             .read(snapUpdatesModelProvider.notifier)
             .removeFromList(snapData.name);
-        ref
-            .read(filteredLocalSnapsProvider.notifier)
-            .addToList(snapData.localSnap!);
+        unawaited(
+          ref
+              .read(filteredLocalSnapsProvider.notifier)
+              .addToList(snapData.localSnap!),
+        );
       }
       return completedSuccessfully;
-    });
+    } on SnapdException catch (e) {
+      if (e.message.contains('no updates available')) {
+        // snapd's scheduled auto-refresh already updated this snap, so
+        // there is nothing left to do: treat it as a successful refresh
+        // instead of surfacing a generic error.
+        if (removeFromList) {
+          ref
+              .read(snapUpdatesModelProvider.notifier)
+              .removeFromList(snapData.name);
+          unawaited(
+            ref
+                .read(filteredLocalSnapsProvider.notifier)
+                .addToList(snapData.localSnap!),
+          );
+        }
+        return true;
+      }
+      rethrow;
+    }
   }
 
   /// Uninstalls the snap.
