@@ -23,8 +23,8 @@ extension LocalizedComponent on AppstreamComponent {
     return name.getOrDefault(key, '');
   }
 
-  String getLocalizedDeveloperName() {
-    final key = bestLanguageKey(name);
+  String getLocalizedDeveloperName({Locale? locale}) {
+    final key = bestLanguageKey(developerName, locale: locale);
     return developerName.getOrDefault(key, '');
   }
 
@@ -55,8 +55,13 @@ extension LocalizedComponent on AppstreamComponent {
     return mediaTypes;
   }
 
-  String? bestLanguageKey<T>(Map<String, T> keyedByLanguage) {
-    final candidates = translationKeys(PlatformDispatcher.instance.locale);
+  String? bestLanguageKey<T>(
+    Map<String, T> keyedByLanguage, {
+    Locale? locale,
+  }) {
+    final candidates = translationKeys(
+      locale ?? PlatformDispatcher.instance.locale,
+    );
     final keys = keyedByLanguage.keys;
 
     for (final candidate in candidates) {
