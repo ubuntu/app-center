@@ -45,7 +45,7 @@ class _DependentsListState extends State<_DependentsList> {
       child: Scrollbar(
         controller: _controller,
         thumbVisibility: overflows,
-        child: SelectionArea(
+        child: DialogSelectionArea(
           child: ListView(
             controller: _controller,
             itemExtent: _kItemExtent,
@@ -91,7 +91,7 @@ Future<bool> confirmUninstallWithDependents(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectionArea(
+        DialogSelectionArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

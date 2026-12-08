@@ -82,4 +82,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });
+
+  testWidgets('Tab skips the selectable text and focuses the button', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      (context) => ElevatedButton(
+        onPressed: () => showErrorDialog(
+          context: context,
+          title: 'Something went wrong',
+          message: 'An error message',
+        ),
+        child: const Text('open'),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    expect(Focus.of(tester.element(find.text('OK'))).hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('confirm dialog text is selectable', (tester) async {
+    await tester.pumpApp(
+      (context) => confirmDialogContent(
+        context,
+        title: 'Remove the app?',
+        message: 'Its data will be deleted',
+      ),
+    );
+
+    final area = find.byType(DialogSelectionArea);
+    expect(
+      find.descendant(of: area, matching: find.text('Remove the app?')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: area,
+        matching: find.text('Its data will be deleted'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('selectable dialog text stays out of the tab order', (
+    tester,
+  ) async {
+    await tester.pumpApp(
+      (_) => const DialogSelectionArea(child: Text('Dialog text')),
+    );
+
+    final selectionArea = tester.widget<SelectionArea>(
+      find.descendant(
+        of: find.byType(DialogSelectionArea),
+        matching: find.byType(SelectionArea),
+      ),
+    );
+    expect(selectionArea.focusNode?.skipTraversal, isTrue);
+  });
 }
