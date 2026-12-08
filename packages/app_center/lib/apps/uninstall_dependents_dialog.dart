@@ -45,7 +45,7 @@ class _DependentsListState extends State<_DependentsList> {
       child: Scrollbar(
         controller: _controller,
         thumbVisibility: overflows,
-        child: SelectionArea(
+        child: DialogSelectionArea(
           child: ListView(
             controller: _controller,
             itemExtent: _kItemExtent,
@@ -91,12 +91,20 @@ Future<bool> confirmUninstallWithDependents(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.uninstallDependentsTitle(appName),
-          style: Theme.of(context).textTheme.titleMedium,
+        DialogSelectionArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.uninstallDependentsTitle(appName),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.uninstallDependentsMessage(appName)),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(l10n.uninstallDependentsMessage(appName)),
         const SizedBox(height: 8),
         _DependentsList(dependents),
       ],

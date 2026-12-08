@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_center/deb/deb.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:app_center/widgets/dialogs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,6 +144,40 @@ void main() {
     expect(
       find.text(tester.l10n.localDebInstalledVersion('1.1')),
       findsNothing,
+    );
+  });
+
+  testWidgets('install dialog text is selectable', (tester) async {
+    final packageKit = createMockPackageKitService(packageDetails: mockPackage);
+    registerMockService<PackageKitService>(packageKit);
+
+    await tester.pumpApp(
+      (_) => const ProviderScope(
+        child: LocalDebPage(path: '/path/to/package.deb'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tapButton(tester.l10n.snapActionInstallLabel);
+    await tester.pumpAndSettle();
+
+    final area = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(DialogSelectionArea),
+    );
+    expect(
+      find.descendant(
+        of: area,
+        matching: find.text(tester.l10n.localDebDialogMessage),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: area,
+        matching: find.text(tester.l10n.localDebDialogConfirmation),
+      ),
+      findsOneWidget,
     );
   });
 

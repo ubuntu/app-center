@@ -18,6 +18,34 @@ class DialogAction<T> {
   final String label;
 }
 
+/// Makes the text of a dialog selectable, so that it can be copied.
+///
+/// The selection is excluded from the tab order, so that Tab still moves focus
+/// straight to the dialog's buttons, but it stays focusable so that the
+/// selection shortcuts (Ctrl+C, Ctrl+A) keep working while text is selected.
+class DialogSelectionArea extends StatefulWidget {
+  const DialogSelectionArea({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<DialogSelectionArea> createState() => _DialogSelectionAreaState();
+}
+
+class _DialogSelectionAreaState extends State<DialogSelectionArea> {
+  final _focusNode = FocusNode(skipTraversal: true);
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SelectionArea(focusNode: _focusNode, child: widget.child);
+}
+
 Future<void> showErrorDialog({
   required BuildContext context,
   required String title,
@@ -34,20 +62,22 @@ Future<void> showErrorDialog({
         label: UbuntuLocalizations.of(context).okLabel,
       ),
     ],
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: titleStyle.fontSize! * 1.5,
-          child: Text(
-            title,
-            style: titleStyle,
+    child: DialogSelectionArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: titleStyle.fontSize! * 1.5,
+            child: Text(
+              title,
+              style: titleStyle,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(message),
-      ],
+          const SizedBox(height: 8),
+          Text(message),
+        ],
+      ),
     ),
     type: type,
   );
@@ -109,17 +139,19 @@ Widget confirmDialogContent(
   BuildContext context, {
   required String title,
   required String message,
-}) => Column(
-  mainAxisSize: MainAxisSize.min,
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    Text(
-      title,
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
-    const SizedBox(height: 8),
-    Text(message),
-  ],
+}) => DialogSelectionArea(
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      Text(message),
+    ],
+  ),
 );
 
 Future<void> showChannelSwitchDialog(
