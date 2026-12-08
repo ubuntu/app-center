@@ -112,7 +112,7 @@ class _LocalDebActionButtons extends ConsumerWidget {
             label: l10n.snapActionInstallLabel,
           ),
         ],
-        child: SelectionArea(
+        child: DialogSelectionArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
