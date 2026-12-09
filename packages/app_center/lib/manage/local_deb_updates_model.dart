@@ -1,23 +1,16 @@
 import 'dart:async';
 
+import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/manage/app_providers.dart';
 import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/logger.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'local_deb_updates_model.g.dart';
-
-/// Tracks the IDs of debs currently being updated by [LocalDebUpdatesModel.updateAll].
-/// Empty when no bulk update is in progress.
-final currentlyUpdatingAllDebsProvider = StateProvider<List<String>>((_) => []);
-
-/// Tracks whether a silent deb updates check is in progress.
-final isSilentlyCheckingDebUpdatesProvider = StateProvider<bool>((_) => false);
 
 /// Manages the list of locally-installed deb packages that have available
 /// updates, and exposes actions to update or cancel individual or bulk updates
@@ -103,12 +96,15 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
   /// and clear the transaction state so the UI doesn't get stuck.
   Future<void> updateDeb(String debId) async {
     if (!state.hasValue) return;
-    final deb = state.value!.firstWhere((d) => d.id == debId);
-    if (deb.updatePackageId == null) return;
-    final transactionId = await _packageKit.update(deb.updatePackageId!);
-    log.info('Update transaction started: $transactionId for $debId');
-    _updateTransactionId(debId, transactionId);
+    // A reload during the batch (e.g. another package was removed) can rebuild
+    // the list without a deb that no longer has an update to install.
+    final deb = state.value!.where((d) => d.id == debId).firstOrNull;
+    if (deb == null || deb.updatePackageId == null) return;
+    int? transactionId;
     try {
+      transactionId = await _packageKit.update(deb.updatePackageId!);
+      log.info('Update transaction started: $transactionId for $debId');
+      _updateTransactionId(debId, transactionId);
       await _packageKit.waitTransaction(transactionId);
       log.info('Update transaction completed: $transactionId for $debId');
       removeFromList(debId);
@@ -116,6 +112,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       final updatedDeb = deb.copyWith(
         updatePackageId: null,
         activeTransactionId: null,
+        activeTransactionKind: null,
       );
       ref.read(installedAppsProvider.notifier).addDebToList(updatedDeb);
     } on PackageKitTransactionCancelled {
@@ -126,7 +123,8 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       rethrow;
     } on Exception catch (e) {
       log.warning('Update transaction failed: $transactionId for $debId: $e');
-      ref.read(errorStreamControllerProvider).add(e);
+      final failure = transactionFailureError(_packageKit, transactionId, e);
+      ref.read(errorStreamControllerProvider).add(failure);
     } finally {
       // Always clear the transaction state, even if cancelled or failed
       _updateTransactionId(debId, null);
@@ -174,8 +172,10 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
         ref.read(errorStreamControllerProvider).add(error);
       }
     }
-    ref.invalidateSelf();
-    ref.invalidate(localDebsProvider);
+    // Update transactions ending mid-batch don't reload these, see
+    // [reloadsInstalledPackages].
+    ref.invalidate(installedPackagesProvider);
+    ref.invalidate(debsWithUpdatesProvider);
   }
 
   /// Cancels all in-progress transactions for the current bulk update.
@@ -195,14 +195,19 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
   }
 
-  /// Updates the active transaction ID for a deb in the current state,
-  /// used to track which PackageKit transaction is running for a given deb.
+  /// Updates the active transaction for a deb in the current state,
+  /// used to track which PackageKit update is running for a given deb.
   void _updateTransactionId(String debId, int? transactionId) {
     if (!state.hasValue) return;
     state = AsyncData(
       state.value!.map((d) {
         if (d.id == debId) {
-          return d.copyWith(activeTransactionId: transactionId);
+          return d.copyWith(
+            activeTransactionId: transactionId,
+            activeTransactionKind: transactionId == null
+                ? null
+                : PackageKitMutationKind.update,
+          );
         }
         return d;
       }).toList(),

@@ -53,11 +53,11 @@ sealed class ManageAppData with _$ManageAppData {
     localDeb: (debInfo) => debInfo.hasUpdate,
   );
 
-  /// Whether this is a user-facing app (has desktop entries or Appstream data)
-  /// vs a system/library package.
+  /// Whether this is a user-facing app vs a system/library package. Debs are
+  /// only listed with an Appstream or desktop entry, so they always are.
   bool get isLaunchable => when(
     snap: (snap, _) => snap.apps.isNotEmpty,
-    localDeb: (debInfo) => debInfo.hasAppstreamEntry,
+    localDeb: (_) => true,
   );
 
   /// Install/release date. For snaps, this is the install date. For debs,

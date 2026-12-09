@@ -5,7 +5,10 @@ import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/logger.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
+import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:app_center/providers/error_stream_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
@@ -75,6 +78,7 @@ class InstalledApps extends _$InstalledApps {
 
   /// Builds the installed apps list by combining local snaps (excluding those
   /// with pending refreshes) and local debs (excluding those with updates).
+  /// Third-party debs are merged in once their own, separate load is ready.
   /// Registers listeners to re-apply filters when filter/sort state changes.
   @override
   Future<List<ManageAppData>> build() async {
@@ -93,9 +97,15 @@ class InstalledApps extends _$InstalledApps {
           ),
         );
 
-    final debApps = debs
-        .where((deb) => !deb.hasUpdate)
-        .map((deb) => ManageAppData.localDeb(debInfo: deb));
+    // Not awaited: the list shows up first and the third-party debs are
+    // merged in once they are discovered. Only data changes rebuild this list,
+    // so the third-party load arriving later doesn't blank the existing apps.
+    final thirdPartyDebs =
+        ref.watch(thirdPartyDebsProvider.select((s) => s.value)) ?? const [];
+    final debApps = [
+      ...debs.where((deb) => !deb.hasUpdate),
+      ...thirdPartyDebs,
+    ].map((deb) => ManageAppData.localDeb(debInfo: deb));
 
     _allApps = [...snapApps, ...debApps];
 
@@ -152,20 +162,29 @@ class InstalledApps extends _$InstalledApps {
 
   /// Removes a deb package via PackageKit, tracks the transaction in state,
   /// and removes the app from the list once the transaction completes.
+  /// Failures are reported to the error stream and clear the transaction state
+  /// so the UI doesn't get stuck.
   Future<void> removeDeb(String debId) async {
     if (!state.hasValue) return;
     final app = _allApps.firstWhere((a) => a.id == debId);
     final debInfo = (app as ManageDebData).debInfo;
-    final transactionId = await _packageKit.remove(
-      debInfo.packageInfo.packageId,
-      allowDeps: true,
-    );
-    log.info('Remove transaction started: $transactionId for $debId');
-    _updateDebTransactionId(debId, transactionId);
+    int? transactionId;
     try {
+      transactionId = await _packageKit.remove(
+        debInfo.packageInfo.packageId,
+        allowDeps: true,
+      );
+      log.info('Remove transaction started: $transactionId for $debId');
+      _updateDebTransactionId(debId, transactionId);
       await _packageKit.waitTransaction(transactionId);
       log.info('Remove transaction completed: $transactionId for $debId');
       _removeDebFromList(debId);
+    } on PackageKitTransactionCancelled {
+      // Dismissing the polkit prompt is not an error.
+    } on Exception catch (e) {
+      log.warning('Remove transaction failed: $transactionId for $debId: $e');
+      final failure = transactionFailureError(_packageKit, transactionId, e);
+      ref.read(errorStreamControllerProvider).add(failure);
     } finally {
       // Always clear the transaction state, even if cancelled or failed
       _updateDebTransactionId(debId, null);
@@ -188,13 +207,18 @@ class InstalledApps extends _$InstalledApps {
     _applyFilters();
   }
 
-  /// Updates the active transaction ID for a deb in [_allApps] and re-applies
-  /// filters, used to track which PackageKit transaction is running.
+  /// Updates the active transaction for a deb in [_allApps] and re-applies
+  /// filters, used to track which PackageKit removal is running.
   void _updateDebTransactionId(String debId, int? transactionId) {
     _allApps = _allApps.map((app) {
       if (app.id == debId && app is ManageDebData) {
         return ManageAppData.localDeb(
-          debInfo: app.debInfo.copyWith(activeTransactionId: transactionId),
+          debInfo: app.debInfo.copyWith(
+            activeTransactionId: transactionId,
+            activeTransactionKind: transactionId == null
+                ? null
+                : PackageKitMutationKind.remove,
+          ),
         );
       }
       return app;
