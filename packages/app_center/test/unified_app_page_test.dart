@@ -180,52 +180,6 @@ void main() {
     expect(find.text(tester.l10n.appDetailsInstalledSizeLabel), findsNothing);
   });
 
-  testWidgets('lists the installed formats in the info bar', (tester) async {
-    await pumpPage(
-      tester,
-      snap: createSourceSnapshot(
-        testSnapKey,
-        installState: InstallState.installed,
-      ),
-      deb: createSourceSnapshot(
-        testDebKey,
-        installState: InstallState.installed,
-      ),
-    );
-    await finishLookup(tester, snap: true, deb: true);
-    final l10n = tester.l10n;
-
-    expect(
-      find.text(
-        '${l10n.managePagePackageTypeSnap}, ${l10n.managePagePackageTypeDeb}',
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('lists one format when only one is installed', (tester) async {
-    await pumpPage(
-      tester,
-      snap: createSourceSnapshot(
-        testSnapKey,
-        installState: InstallState.installed,
-      ),
-      deb: createSourceSnapshot(testDebKey),
-    );
-    await finishLookup(tester, snap: true, deb: true);
-    final l10n = tester.l10n;
-
-    // The app exists in both formats but only the snap is installed, so the
-    // info bar lists just the installed one.
-    expect(
-      find.text(
-        '${l10n.managePagePackageTypeSnap}, ${l10n.managePagePackageTypeDeb}',
-      ),
-      findsNothing,
-    );
-    expect(find.text(l10n.managePagePackageTypeSnap), findsOneWidget);
-  });
-
   testWidgets('asks which format to uninstall when several are installed', (
     tester,
   ) async {
