@@ -603,8 +603,8 @@
     "appDetailsChoosePackageFormatTitle": "Elija un formato de paquete",
     "appDetailsVerifiedPublisherSemanticLabel": "Distribuidor verificado",
     "appDetailsStarredPublisherSemanticLabel": "Distribuidor destacado",
-    "appDetailsVerifiedPublisherTooltip": "Distribuidor verificado: una organización confiada verificada por Canonical para lanzar snaps genuinos y bien mantenidos.",
-    "appDetailsStarredPublisherTooltip": "Editor destacado: un miembro de la comunidad de confianza reconocido por Canonical por publicar instantáneas de alta calidad.",
+    "appDetailsVerifiedPublisherTooltip": "Distribuidor verificado: una organización de confianza verificada por Canonical para publicar snaps genuinos y bien mantenidos.",
+    "appDetailsStarredPublisherTooltip": "Editor destacado: un miembro de la comunidad de confianza reconocido por Canonical por publicar snaps de alta calidad.",
     "appDetailsInstalledAsFormat": "Ya instalado como {format}",
     "@appDetailsInstalledAsFormat": {
         "placeholders": {
