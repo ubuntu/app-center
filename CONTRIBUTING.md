@@ -60,7 +60,7 @@ In general, we follow the ["fork-and-pull" Git workflow](https://github.com/susa
 6. Push changes to your fork.
 7. Open a PR in our repository and follow the PR template so that we can efficiently review the changes.
 
-PRs will trigger unit and integration tests with and without race detection, linting and formatting validations, static and security checks, and verification of the freshness of generated files. All tests must pass before merging into the main branch.
+PRs will trigger unit and integration tests, linting and formatting validations, static and security checks, and verification of the freshness of generated files. All tests must pass before merging into the main branch.
 
 ## Translations
 
@@ -80,7 +80,7 @@ curl -fsSL https://fvm.app/install.sh | bash
 
 You can then run `fvm install` to install the required Flutter SDK version as specified in `.fvmrc`. This might seem redundant because installing Flutter was the first step above, but [the fvm documentation recommends installing one global Flutter SDK in addition to project-specific SDKs](https://fvm.app/documentation/getting-started/installation#recommendation).
 
-We provide a [Melos](https://docs.page/invertase/melos) configuration to make it straightforward to execute common tasks.
+We provide a [Melos](https://docs.page/invertase/melos) configuration to make it straightforward to execute common tasks. Run Melos commands from the repository root.
 
 Install Melos:
 ```
@@ -91,9 +91,10 @@ Bootstrap the monorepo:
 ```
 melos bootstrap
 melos generate
+melos gen-l10n
 ```
 
-`melos bootstrap` connects all the local packages/apps to each other with the help of `pubspec_overrides.yaml` files, and it also runs `pub get` in all packages/apps.
+`melos bootstrap` connects all the local packages/apps to each other with the help of `pubspec_overrides.yaml` files, and it also runs `pub get` in all packages/apps. `melos generate` and `melos gen-l10n` create the generated Dart files, which are not committed. Analysis and tests fail until they have run, so run them again after pulling changes that add or change generated code.
 
 ### Building and running the binaries
 
