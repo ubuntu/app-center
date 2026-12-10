@@ -749,6 +749,37 @@ void main() {
       expect(updates, isEmpty);
     });
 
+    test(
+      'updateAll drops the trusted-only flag for untrusted updates',
+      () async {
+        registerMockSnapdService(installedSnaps: []);
+
+        final mockPackageKit = createMockPackageKitService();
+        when(mockPackageKit.isTrusted(any)).thenAnswer((_) async => false);
+
+        final container = createContainer(
+          overrides: [
+            localDebsProvider.overrideWith(
+              (ref) async => [defaultDebWithUpdate],
+            ),
+            showLocalSystemAppsProvider.overrideWith((ref) => true),
+          ],
+        );
+        await container.read(installedAppsProvider.future);
+        await container.read(localDebUpdatesModelProvider.future);
+
+        await container.read(localDebUpdatesModelProvider.notifier).updateAll();
+
+        verify(
+          mockPackageKit.isTrusted(
+            const PackageKitPackageId(name: 'inkscape', version: '1.3'),
+          ),
+        ).called(1);
+        verify(mockPackageKit.update(any, onlyTrusted: false)).called(1);
+        verifyNever(mockPackageKit.update(any, onlyTrusted: true));
+      },
+    );
+
     test('updateAll reports errors to error stream', () async {
       registerMockSnapdService(installedSnaps: []);
 

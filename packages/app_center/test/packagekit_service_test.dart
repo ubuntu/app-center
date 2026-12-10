@@ -1120,6 +1120,28 @@ void main() {
       addTearDown(packageKit.dispose);
       expect(await packageKit.isTrusted(package), isTrue);
     });
+
+    test('does not publish a failed simulation to the error stream', () async {
+      final packageKit = serviceWith(
+        createMockPackageKitTransaction(
+          exit: PackageKitExit.failed,
+          events: const [
+            PackageKitErrorCodeEvent(
+              code: PackageKitError.packageNotFound,
+              details: 'not available as an update candidate',
+            ),
+          ],
+        ),
+      );
+      addTearDown(packageKit.dispose);
+      final errors = <PackageKitServiceError>[];
+      final sub = packageKit.errorStream.listen(errors.add);
+      addTearDown(sub.cancel);
+
+      expect(await packageKit.isTrusted(package), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(errors, isEmpty);
+    });
   });
 
   test('update', () async {

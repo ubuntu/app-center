@@ -23,8 +23,10 @@ const _packageKitBusName = 'org.freedesktop.PackageKit';
    asks for a password once per transaction. A local file is the one case where
    an unsigned package is expected, so `installLocal` leaves the flag off, and
    so do installs and updates of packages that [PackageKitService.isTrusted]
-   reports as coming from an untrusted source (e.g. a `[trusted=yes]` repo,
-   which the daemon rejects when the flag is set). */
+   reports as coming from an untrusted source (e.g. a repo that apt only
+   reaches with `allow-insecure=yes` or `Acquire::AllowInsecureRepositories`,
+   which the daemon rejects when the flag is set). Repos marked
+   `[trusted=yes]` are treated as trusted by apt and keep the flag. */
 const _onlyTrusted = {PackageKitTransactionFlag.onlyTrusted};
 
 typedef PackageKitPackageInfo = PackageKitPackageEvent;
@@ -513,7 +515,10 @@ class PackageKitService {
   /// Returns true when the simulation itself fails, so the safer flag is kept.
   Future<bool> isTrusted(PackageKitPackageId packageId) async {
     try {
-      final planned = await simulateInstall([packageId]);
+      final planned = await simulateInstall(
+        [packageId],
+        publishErrors: false,
+      );
       return !planned.any((info) => info.info == PackageKitInfo.untrusted);
     } on Exception catch (error) {
       log.warning('Could not simulate installing $packageId: $error');
@@ -523,9 +528,12 @@ class PackageKitService {
 
   /// Returns packages an install would add or replace, without installing
   /// them, including those the daemon flags as untrusted.
+  ///
+  /// Failures are published to [errorStream] unless [publishErrors] is false.
   Future<List<PackageKitPackageInfo>> simulateInstall(
-    Iterable<PackageKitPackageId> packageIds,
-  ) async {
+    Iterable<PackageKitPackageId> packageIds, {
+    bool publishErrors = true,
+  }) async {
     if (packageIds.isEmpty) return [];
 
     final packages = <PackageKitPackageInfo>[];
@@ -546,6 +554,7 @@ class PackageKitService {
           packages.add(event);
         }
       },
+      publishErrors: publishErrors,
     ).then(waitTransaction);
     return packages;
   }

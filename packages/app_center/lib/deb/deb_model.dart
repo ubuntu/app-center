@@ -129,7 +129,9 @@ class DebModel extends _$DebModel {
     );
   }
 
-  /// Updates to [updateId], or submits the installed package ID if omitted.
+  /// Updates to [updateId], or to the update candidate if omitted. The
+  /// installed package ID is only used when no candidate is known, as the
+  /// daemon only accepts IDs of the update plan.
   Future<PackageKitMutationOutcome> updateDeb({
     PackageKitPackageId? updateId,
   }) {
@@ -137,7 +139,10 @@ class DebModel extends _$DebModel {
     return _packageKitAction(
       DebTransactionKind.update,
       () async {
-        final id = updateId ?? state.value!.packageInfo!.packageId;
+        final id =
+            updateId ??
+            state.value!.updatePackageId ??
+            state.value!.packageInfo!.packageId;
         return packageKit.update(
           id,
           onlyTrusted: await packageKit.isTrusted(id),

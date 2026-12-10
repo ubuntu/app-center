@@ -159,6 +159,51 @@ void main() {
     verify(packageKit.update(any, onlyTrusted: false)).called(1);
   });
 
+  test('update uses the update candidate, not the installed version', () async {
+    const candidate = PackageKitPackageId(name: 'testdeb', version: '2.0');
+    const installed = PackageKitPackageInfo(
+      info: PackageKitInfo.installed,
+      packageId: PackageKitPackageId(name: 'testdeb', version: '1.0'),
+      summary: 'summary',
+    );
+    final packageKit = createMockPackageKitService(
+      packageInfo: installed,
+      transactionId: 42,
+      packageUpdates: PackageKitUpdateDetailEvent(
+        packageId: installed.packageId,
+        updates: [candidate],
+      ),
+      availableUpdates: [
+        const PackageKitPackageInfo(
+          info: PackageKitInfo.normal,
+          packageId: candidate,
+          summary: 'update',
+        ),
+      ],
+      resolveMap: {'testdeb-package': installed, 'testdeb': installed},
+    );
+    // Only the candidate is reported as untrusted.
+    when(packageKit.isTrusted(any)).thenAnswer((_) async => false);
+    when(
+      packageKit.isTrusted(installed.packageId),
+    ).thenAnswer((_) async => true);
+    createMockAppstreamService(component: component);
+    final container = ProviderContainer();
+    container.listen(debModelProvider('testdeb'), (_, _) {});
+    await container.read(debModelProvider('testdeb').future);
+
+    await container.read(debModelProvider('testdeb').notifier).updateDeb();
+
+    verify(packageKit.isTrusted(candidate)).called(1);
+    verify(packageKit.update(candidate, onlyTrusted: false)).called(1);
+    verifyNever(
+      packageKit.update(
+        installed.packageId,
+        onlyTrusted: anyNamed('onlyTrusted'),
+      ),
+    );
+  });
+
   test('hasUpdate when an installable update exists', () async {
     const updateId = PackageKitPackageId(name: 'testdeb', version: '2.0');
     const installed = PackageKitPackageInfo(
