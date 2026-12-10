@@ -50,6 +50,17 @@ scripts:
       ! -path '*/.*/*' \
       | xargs dart format --set-exit-if-changed
 
+  # check formatting of the format:exclude files without rewriting them
+  format:check: >
+    find . -name '*.dart' \
+      ! -name '*.freezed.dart' \
+      ! -name '*.g.dart' \
+      ! -name '*.mocks.dart' \
+      ! -path '*/l10n/*.dart' \
+      ! -name '*.pb*.dart' \
+      ! -path '*/.*/*' \
+      | xargs dart format --output=none --set-exit-if-changed
+
   # run build_runner to generate code in all packages
   generate: >
     melos exec -c 1 --fail-fast --depends-on=build_runner --order-dependents -- \
@@ -78,6 +89,12 @@ scripts:
   test: >
     melos exec -c 1 --fail-fast --dir-exists=test -- \
       flutter test
+
+  # check formatting, analysis and unit tests without changing files
+  verify: >
+    melos run format:check &&
+    melos analyze --fatal-infos &&
+    melos run test
 
   # Run the customer-test selection using the FVM-pinned SDK.
   customer:test: dart scripts/customer_testing.dart test

@@ -28,6 +28,8 @@ melos coverage                 # Tests + lcov
 melos integration_test         # Integration tests (needs xvfb, polkitd)
 melos analyze --fatal-infos    # Lint (CI fails on infos)
 melos format:exclude           # Format non-generated Dart files in place
+melos format:check             # Check formatting without changing files
+melos verify                   # format:check + analyze + test, check-only
 melos protoc                   # Regenerate gRPC protobuf code
 melos customer:test            # Run the selected customer tests
 melos run run-flutter-registry-test  # Reproduce the registry flow on Flutter main
@@ -80,10 +82,4 @@ Lint rules come from `ubuntu_lints`. Each package's `analysis_options.yaml` only
 
 # Contribution Checklist
 
-Before finishing any code contribution, run the following and ensure all pass:
-
-```bash
-melos test
-melos analyze --fatal-infos
-melos format:exclude
-```
+Before finishing any code change, run `melos verify` from the repository root, after the Setup steps. The change is done only when it exits `0`; judge it by its exit code and full output, not a truncated or piped summary.
