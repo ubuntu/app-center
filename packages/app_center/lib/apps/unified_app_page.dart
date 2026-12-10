@@ -331,15 +331,6 @@ class _InfoBar extends StatelessWidget {
     final displayedVersion = channel == null || channel == 'latest/stable'
         ? version
         : '$channel $version';
-    final formats = state.formats;
-    // Only formats that are installed are listed; otherwise the active
-    // format is shown, like the legacy pages did.
-    final shownFormats = formats
-        .where((format) => format.installState == InstallState.installed)
-        .toList();
-    final formatLabel = shownFormats.isEmpty
-        ? state.activePackage.format.localize(l10n)
-        : shownFormats.map((format) => format.format.localize(l10n)).join(', ');
 
     return Wrap(
       spacing: kPagePadding,
@@ -377,7 +368,7 @@ class _InfoBar extends StatelessWidget {
         ),
         _InfoItem(
           label: Text(l10n.appDetailsPackageFormatLabel),
-          value: Text(formatLabel),
+          value: Text(active.format.localize(l10n)),
         ),
       ],
     );
