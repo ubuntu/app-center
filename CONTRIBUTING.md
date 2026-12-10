@@ -123,6 +123,12 @@ You can run the tests with
 melos test
 ```
 
+Before opening or updating a pull request, run
+```
+melos verify
+```
+It checks formatting, analysis and unit tests without changing any file, and exits with a non-zero status if any check fails. Run `melos bootstrap`, `melos generate` and `melos gen-l10n` first.
+
 The test suite must pass before merging the PR to our main branch. Any new feature, change, or fix must be covered by corresponding tests.
 
 ## Contributor License Agreement
