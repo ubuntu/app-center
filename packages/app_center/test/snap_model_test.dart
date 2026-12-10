@@ -246,6 +246,33 @@ void main() {
         ),
       ).called(1);
     });
+
+    test('treats "no updates available" as a successful refresh', () async {
+      final container = createContainer();
+      final service = registerMockSnapdService(
+        localSnap: localSnap,
+        storeSnap: storeSnap,
+      );
+      await container.read(snapModelProvider('testsnap').future);
+      when(
+        service.refresh(
+          any,
+          channel: anyNamed('channel'),
+          classic: anyNamed('classic'),
+        ),
+      ).thenThrow(
+        SnapdException(
+          message:
+              'cannot refresh snap "testsnap": snap has no updates available',
+        ),
+      );
+
+      final refreshed = await container
+          .read(snapModelProvider('testsnap').notifier)
+          .refresh();
+
+      expect(refreshed, isTrue);
+    });
   });
 
   test('remove', () async {

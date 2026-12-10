@@ -67,6 +67,39 @@ void main() {
     ).called(1);
   });
 
+  test('update all ignores a snap already updated by auto-refresh', () async {
+    final errorController = registerMockErrorStreamControllerService();
+    final testSnap = refreshableSnaps.first;
+    final service = registerMockSnapdService(
+      localSnap: testSnap,
+      storeSnap: testSnap,
+      refreshableSnaps: refreshableSnaps,
+      installedSnaps: refreshableSnaps,
+    );
+    final container = createContainer();
+    await container.read(snapModelProvider('testsnap3').future);
+    when(
+      service.refresh(
+        any,
+        channel: anyNamed('channel'),
+        classic: anyNamed('classic'),
+      ),
+    ).thenThrow(
+      SnapdException(
+        message:
+            'cannot refresh snap "testsnap3": snap has no updates available',
+      ),
+    );
+    await container.read(snapUpdatesModelProvider.future);
+    clearInteractions(errorController);
+    await container.read(snapUpdatesModelProvider.notifier).refreshAll();
+
+    verifyNever(errorController.add(any));
+    verify(
+      service.refresh('testsnap3', channel: anyNamed('channel')),
+    ).called(1);
+  });
+
   group('localVersion', () {
     test('returns installed version when snap is installed', () async {
       final localSnap = createSnap(name: 'testsnap', version: '1.0.0');
