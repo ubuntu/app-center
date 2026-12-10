@@ -26,6 +26,8 @@ abstract class DebData extends AppMetadata with _$DebData {
     PackageKitDetailsEvent? details,
     int? activeTransactionId,
     DebTransactionKind? activeTransactionKind,
+    // True until the transaction exists, e.g. while the trust check runs.
+    @Default(false) bool isPreparing,
     PackageKitPackageId? updatePackageId,
     PackageKitServiceError? error,
   }) = _DebData;
@@ -74,6 +76,10 @@ abstract class DebData extends AppMetadata with _$DebData {
 class DebModel extends _$DebModel {
   final packageKit = getService<PackageKitService>();
 
+  /// Identifies the running action, so that a cancel during the trust check
+  /// (before there is a transaction to cancel) can stop it from starting.
+  int _actionToken = 0;
+
   @override
   Future<DebData> build(String id) async {
     final appstream = getService<AppstreamService>();
@@ -108,12 +114,11 @@ class DebModel extends _$DebModel {
     assert(state.value?.packageInfo != null);
     return _packageKitAction(
       DebTransactionKind.install,
-      () async {
+      (cancelled) async {
         final id = state.value!.packageInfo!.packageId;
-        return packageKit.install(
-          id,
-          onlyTrusted: await packageKit.isTrusted(id),
-        );
+        final onlyTrusted = await packageKit.isTrusted(id);
+        if (cancelled()) return null;
+        return packageKit.install(id, onlyTrusted: onlyTrusted);
       },
     );
   }
@@ -122,7 +127,7 @@ class DebModel extends _$DebModel {
     assert(state.value?.packageInfo != null);
     return _packageKitAction(
       DebTransactionKind.remove,
-      () => packageKit.remove(
+      (_) => packageKit.remove(
         state.value!.packageInfo!.packageId,
         allowDeps: true,
       ),
@@ -138,20 +143,24 @@ class DebModel extends _$DebModel {
     assert(state.value?.packageInfo != null);
     return _packageKitAction(
       DebTransactionKind.update,
-      () async {
+      (cancelled) async {
         final id =
             updateId ??
             state.value!.updatePackageId ??
             state.value!.packageInfo!.packageId;
-        return packageKit.update(
-          id,
-          onlyTrusted: await packageKit.isTrusted(id),
-        );
+        final onlyTrusted = await packageKit.isTrusted(id);
+        if (cancelled()) return null;
+        return packageKit.update(id, onlyTrusted: onlyTrusted);
       },
     );
   }
 
   Future<void> cancelTransaction() async {
+    if (state.value?.isPreparing ?? false) {
+      _actionToken++;
+      state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+      return;
+    }
     if (state.value?.activeTransactionId == null) return;
     await packageKit.cancelTransaction(state.value!.activeTransactionId!);
     state = AsyncValue.data(
@@ -215,11 +224,34 @@ class DebModel extends _$DebModel {
 
   Future<PackageKitMutationOutcome> _packageKitAction(
     DebTransactionKind kind,
-    Future<int> Function() action,
+    Future<int?> Function(bool Function() cancelled) action,
   ) async {
-    final transactionId = await action.call();
+    final current = state.value!;
+    // A second request while one is preparing or running does nothing.
+    if (current.isPreparing || current.activeTransactionId != null) {
+      return PackageKitMutationOutcome.cancelled;
+    }
+    final token = ++_actionToken;
+    bool cancelled() => token != _actionToken;
+    state = AsyncValue.data(current.copyWith(isPreparing: true));
+    final int? transactionId;
+    try {
+      transactionId = await action(cancelled);
+    } on Object {
+      if (!cancelled()) {
+        state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+      }
+      rethrow;
+    }
+    if (transactionId == null) return PackageKitMutationOutcome.cancelled;
+    if (cancelled()) {
+      // Cancelled just as the transaction was created.
+      await packageKit.cancelTransaction(transactionId);
+      return PackageKitMutationOutcome.cancelled;
+    }
     state = AsyncValue.data(
       state.value!.copyWith(
+        isPreparing: false,
         activeTransactionId: transactionId,
         activeTransactionKind: kind,
       ),

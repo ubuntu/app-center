@@ -9,6 +9,7 @@ import 'package:mockito/mockito.dart';
 import 'package:packagekit/packagekit.dart';
 
 import 'test_utils.dart';
+import 'test_utils.mocks.dart';
 
 const packageInfo = PackageKitPackageInfo(
   info: PackageKitInfo.available,
@@ -202,6 +203,86 @@ void main() {
         onlyTrusted: anyNamed('onlyTrusted'),
       ),
     );
+  });
+
+  group('while the trust check is running', () {
+    late MockPackageKitService packageKit;
+    late Completer<bool> check;
+    late ProviderContainer container;
+
+    setUp(() async {
+      packageKit = createMockPackageKitService(
+        packageInfo: packageInfo,
+        transactionId: 42,
+        packageUpdates: PackageKitUpdateDetailEvent(
+          packageId: packageInfo.packageId,
+        ),
+      );
+      check = Completer<bool>();
+      when(packageKit.isTrusted(any)).thenAnswer((_) => check.future);
+      createMockAppstreamService(component: component);
+      container = ProviderContainer();
+      container.listen(debModelProvider('testdeb'), (_, _) {});
+      await container.read(debModelProvider('testdeb').future);
+    });
+
+    test('the page is preparing and a second action does nothing', () async {
+      final notifier = container.read(debModelProvider('testdeb').notifier);
+
+      final first = notifier.updateDeb();
+      await settle();
+      expect(
+        container.read(debModelProvider('testdeb')).value!.isPreparing,
+        isTrue,
+      );
+
+      expect(
+        await notifier.updateDeb(),
+        PackageKitMutationOutcome.cancelled,
+      );
+      expect(
+        await notifier.installDeb(),
+        PackageKitMutationOutcome.cancelled,
+      );
+
+      check.complete(true);
+      expect(await first, PackageKitMutationOutcome.success);
+      verify(packageKit.isTrusted(any)).called(1);
+      verify(packageKit.update(any, onlyTrusted: true)).called(1);
+      verifyNever(
+        packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+    });
+
+    test('cancelling does not start the update', () async {
+      final notifier = container.read(debModelProvider('testdeb').notifier);
+
+      final update = notifier.updateDeb();
+      await settle();
+      await notifier.cancelTransaction();
+      expect(
+        container.read(debModelProvider('testdeb')).value!.isPreparing,
+        isFalse,
+      );
+      check.complete(true);
+
+      expect(await update, PackageKitMutationOutcome.cancelled);
+      verifyNever(packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')));
+    });
+
+    test('cancelling does not start the install', () async {
+      final notifier = container.read(debModelProvider('testdeb').notifier);
+
+      final install = notifier.installDeb();
+      await settle();
+      await notifier.cancelTransaction();
+      check.complete(true);
+
+      expect(await install, PackageKitMutationOutcome.cancelled);
+      verifyNever(
+        packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+    });
   });
 
   test('hasUpdate when an installable update exists', () async {
@@ -533,7 +614,8 @@ void main() {
         (s) =>
             s.hasValue &&
             s.value!.packageInfo == packageInfo &&
-            s.value!.activeTransactionId == null,
+            s.value!.activeTransactionId == null &&
+            !s.value!.isPreparing,
       );
       // Only the initial state may carry the stale package info without a transaction.
       expect(staleWithoutTransaction.length, equals(1));
