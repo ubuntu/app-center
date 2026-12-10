@@ -261,7 +261,7 @@ void main() {
 
   testWidgets('deb descriptions join the page selection', (tester) async {
     await pumpPage(tester, debEntry: true);
-    await finishLookup(tester, snap:false, deb: true);
+    await finishLookup(tester, snap: false, deb: true);
 
     expect(find.byType(Html), findsOneWidget);
     expect(
