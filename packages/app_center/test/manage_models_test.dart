@@ -841,6 +841,107 @@ void main() {
       verifyNever(errorStream.add(any));
     });
 
+    test('a second update during the trust check does nothing', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final first = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      expect(
+        container.read(preparingDebUpdatesProvider),
+        {defaultDebWithUpdate.id},
+      );
+      // The second call must not clear a cancel requested for the first one.
+      await model.cancelTransaction(defaultDebWithUpdate.id);
+      await model.updateDeb(defaultDebWithUpdate.id);
+      check.complete(true);
+      await expectLater(first, throwsA(isA<PackageKitTransactionCancelled>()));
+
+      verifyNever(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+      expect(container.read(preparingDebUpdatesProvider), isEmpty);
+    });
+
+    test('a second update during the trust check starts only one', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final first = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      await model.updateDeb(defaultDebWithUpdate.id);
+      check.complete(true);
+      await first;
+
+      verify(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      ).called(1);
+    });
+
+    test(
+      'cancelAll while the transaction is being created cancels it',
+      () async {
+        registerMockSnapdService(installedSnaps: []);
+
+        final mockPackageKit = createMockPackageKitService();
+        final creating = Completer<int>();
+        when(
+          mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+        ).thenAnswer((_) => creating.future);
+        // ignore: close_sinks
+        final errorStream = registerMockErrorStreamControllerService();
+
+        final container = createContainer(
+          overrides: [
+            localDebsProvider.overrideWith(
+              (ref) async => [defaultDebWithUpdate],
+            ),
+            showLocalSystemAppsProvider.overrideWith((ref) => true),
+          ],
+        );
+        await container.read(installedAppsProvider.future);
+        await container.read(localDebUpdatesModelProvider.future);
+        final model = container.read(localDebUpdatesModelProvider.notifier);
+
+        final batch = model.updateAll();
+        await settle();
+        await model.cancelAll();
+        creating.complete(42);
+        await batch;
+
+        verify(mockPackageKit.cancelTransaction(42)).called(1);
+        verifyNever(mockPackageKit.waitTransaction(any));
+        verifyNever(errorStream.add(any));
+      },
+    );
+
     test('updateAll reports errors to error stream', () async {
       registerMockSnapdService(installedSnaps: []);
 

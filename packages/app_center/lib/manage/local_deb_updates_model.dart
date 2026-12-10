@@ -19,8 +19,15 @@ part 'local_deb_updates_model.g.dart';
 class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
   late final _packageKit = getService<PackageKitService>();
 
-  /// Debs whose trust check is running, so no transaction exists to cancel.
-  final _preparing = <String>{};
+  bool _isPreparing(String debId) =>
+      ref.read(preparingDebUpdatesProvider).contains(debId);
+
+  void _setPreparing(String debId, {required bool preparing}) {
+    final notifier = ref.read(preparingDebUpdatesProvider.notifier);
+    final next = {...notifier.state};
+    if (preparing ? !next.add(debId) : !next.remove(debId)) return;
+    notifier.state = next;
+  }
 
   /// Debs whose update must not start once their trust check finishes.
   final _cancelRequested = <String>{};
@@ -110,9 +117,11 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     // the list without a deb that no longer has an update to install.
     final deb = state.value!.where((d) => d.id == debId).firstOrNull;
     if (deb == null || deb.updatePackageId == null) return;
+    // A second request while this deb is still being prepared does nothing.
+    if (_isPreparing(debId)) return;
     int? transactionId;
     _cancelRequested.remove(debId);
-    _preparing.add(debId);
+    _setPreparing(debId, preparing: true);
     try {
       final updateId = deb.updatePackageId!;
       final onlyTrusted = await _packageKit.isTrusted(updateId);
@@ -122,11 +131,16 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
         log.info('Update cancelled before it started for $debId');
         throw PackageKitTransactionCancelled('Cancelled before it started');
       }
-      _preparing.remove(debId);
       transactionId = await _packageKit.update(
         updateId,
         onlyTrusted: onlyTrusted,
       );
+      // Cancelled while the transaction was being created.
+      if (_batchCancelled || _cancelRequested.remove(debId)) {
+        await _packageKit.cancelTransaction(transactionId);
+        throw PackageKitTransactionCancelled('Cancelled before it started');
+      }
+      _setPreparing(debId, preparing: false);
       log.info('Update transaction started: $transactionId for $debId');
       _updateTransactionId(debId, transactionId);
       await _packageKit.waitTransaction(transactionId);
@@ -151,7 +165,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       ref.read(errorStreamControllerProvider).add(failure);
     } finally {
       // Always clear the transaction state, even if cancelled or failed
-      _preparing.remove(debId);
+      _setPreparing(debId, preparing: false);
       _cancelRequested.remove(debId);
       _updateTransactionId(debId, null);
     }
@@ -162,7 +176,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     if (!state.hasValue) return;
     final deb = state.value!.where((d) => d.id == debId).firstOrNull;
     if (deb?.activeTransactionId == null) {
-      if (_preparing.contains(debId)) _cancelRequested.add(debId);
+      if (_isPreparing(debId)) _cancelRequested.add(debId);
       return;
     }
     await _packageKit.cancelTransaction(deb!.activeTransactionId!);
