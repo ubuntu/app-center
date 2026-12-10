@@ -741,7 +741,8 @@ void main() {
       await container.read(localDebUpdatesModelProvider.notifier).updateAll();
 
       // Verify updates were called
-      verify(mockPackageKit.update(any)).called(2);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(2);
 
       // Verify list is now empty (both removed after update)
       updates = container.read(localDebUpdatesModelProvider).value!;
@@ -752,7 +753,8 @@ void main() {
       registerMockSnapdService(installedSnaps: []);
 
       final mockPackageKit = createMockPackageKitService();
-      when(mockPackageKit.update(any)).thenThrow(Exception('Update failed'));
+      when(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .thenThrow(Exception('Update failed'));
 
       // ignore: close_sinks
       final errorStream = registerMockErrorStreamControllerService();
@@ -880,7 +882,8 @@ void main() {
       await container.read(localDebUpdatesModelProvider.notifier).updateAll();
 
       // A genuine failure must not stop the batch: both were attempted.
-      verify(mockPackageKit.update(any)).called(2);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(2);
       verify(errorStream.add(any)).called(1);
 
       final updates = container.read(localDebUpdatesModelProvider).value!;
@@ -928,7 +931,8 @@ void main() {
 
       /* Only the first update was attempted — cancelling must not start
          the next transaction, which would prompt for auth again. */
-      verify(mockPackageKit.update(any)).called(1);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(1);
       verifyNever(errorStream.add(any));
 
       final updates = container.read(localDebUpdatesModelProvider).value!;

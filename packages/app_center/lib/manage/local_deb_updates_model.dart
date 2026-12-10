@@ -102,7 +102,11 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     if (deb == null || deb.updatePackageId == null) return;
     int? transactionId;
     try {
-      transactionId = await _packageKit.update(deb.updatePackageId!);
+      final updateId = deb.updatePackageId!;
+      transactionId = await _packageKit.update(
+        updateId,
+        onlyTrusted: await _packageKit.isTrusted(updateId),
+      );
       log.info('Update transaction started: $transactionId for $debId');
       _updateTransactionId(debId, transactionId);
       await _packageKit.waitTransaction(transactionId);

@@ -21,7 +21,10 @@ const _packageKitBusName = 'org.freedesktop.PackageKit';
    the `package-install-untrusted` polkit action, which tells the user the
    software is not from a trusted source and, being deliberately not retained,
    asks for a password once per transaction. A local file is the one case where
-   an unsigned package is expected, so `installLocal` leaves the flag off. */
+   an unsigned package is expected, so `installLocal` leaves the flag off, and
+   so do installs and updates of packages that [PackageKitService.isTrusted]
+   reports as coming from an untrusted source (e.g. a `[trusted=yes]` repo,
+   which the daemon rejects when the flag is set). */
 const _onlyTrusted = {PackageKitTransactionFlag.onlyTrusted};
 
 typedef PackageKitPackageInfo = PackageKitPackageEvent;
@@ -474,18 +477,21 @@ class PackageKitService {
   }
 
   /// Creates a transaction that installs the package given by `packageId` and
-  /// returns the transaction ID.
-  Future<int> install(PackageKitPackageId packageId) async =>
-      _createTransaction(
-        action: (transaction) => transaction.installPackages(
-          [packageId],
-          transactionFlags: _onlyTrusted,
-        ),
-        mutation: (
-          kind: PackageKitMutationKind.install,
-          packageIds: [packageId],
-        ),
-      );
+  /// returns the transaction ID. Pass `onlyTrusted: false` for packages that
+  /// [isTrusted] reports as untrusted.
+  Future<int> install(
+    PackageKitPackageId packageId, {
+    bool onlyTrusted = true,
+  }) async => _createTransaction(
+    action: (transaction) => transaction.installPackages(
+      [packageId],
+      transactionFlags: onlyTrusted ? _onlyTrusted : const {},
+    ),
+    mutation: (
+      kind: PackageKitMutationKind.install,
+      packageIds: [packageId],
+    ),
+  );
 
   /// Creates a transaction that installs all of the given packages by
   /// `packageId` and returns the transaction ID.
@@ -501,7 +507,22 @@ class PackageKitService {
         ),
       );
 
-  /// Returns packages an install would add or replace, without installing them.
+  /// Whether installing or updating to `packageId` pulls in only trusted
+  /// packages. Simulated transactions report untrusted packages instead of
+  /// failing, so this is the only way to find out before the real transaction.
+  /// Returns true when the simulation itself fails, so the safer flag is kept.
+  Future<bool> isTrusted(PackageKitPackageId packageId) async {
+    try {
+      final planned = await simulateInstall([packageId]);
+      return !planned.any((info) => info.info == PackageKitInfo.untrusted);
+    } on Exception catch (error) {
+      log.warning('Could not simulate installing $packageId: $error');
+      return true;
+    }
+  }
+
+  /// Returns packages an install would add or replace, without installing
+  /// them, including those the daemon flags as untrusted.
   Future<List<PackageKitPackageInfo>> simulateInstall(
     Iterable<PackageKitPackageId> packageIds,
   ) async {
@@ -520,6 +541,7 @@ class PackageKitService {
               PackageKitInfo.updating,
               PackageKitInfo.downgrading,
               PackageKitInfo.reinstalling,
+              PackageKitInfo.untrusted,
             }.contains(event.info)) {
           packages.add(event);
         }
@@ -626,9 +648,16 @@ class PackageKitService {
     return dependents;
   }
 
-  Future<int> update(PackageKitPackageId packageId) async => _createTransaction(
-    action: (transaction) =>
-        transaction.updatePackages([packageId], transactionFlags: _onlyTrusted),
+  /// Creates a transaction that updates `packageId`. Pass `onlyTrusted: false`
+  /// for packages that [isTrusted] reports as untrusted.
+  Future<int> update(
+    PackageKitPackageId packageId, {
+    bool onlyTrusted = true,
+  }) async => _createTransaction(
+    action: (transaction) => transaction.updatePackages(
+      [packageId],
+      transactionFlags: onlyTrusted ? _onlyTrusted : const {},
+    ),
     mutation: (kind: PackageKitMutationKind.update, packageIds: [packageId]),
   );
 
@@ -903,19 +932,6 @@ class PackageKitService {
     ).then(waitTransaction);
     return results;
   }
-
-  /// Updates all of the given packages in a single transaction.
-  Future<void> updateAll(Iterable<PackageKitPackageId> packageIds) =>
-      _createTransaction(
-        action: (transaction) => transaction.updatePackages(
-          packageIds,
-          transactionFlags: _onlyTrusted,
-        ),
-        mutation: (
-          kind: PackageKitMutationKind.update,
-          packageIds: packageIds.toList(),
-        ),
-      ).then(waitTransaction);
 
   /// Returns all installed packages on the system.
   Future<List<PackageKitPackageInfo>> getInstalledPackages({

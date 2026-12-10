@@ -108,7 +108,13 @@ class DebModel extends _$DebModel {
     assert(state.value?.packageInfo != null);
     return _packageKitAction(
       DebTransactionKind.install,
-      () => packageKit.install(state.value!.packageInfo!.packageId),
+      () async {
+        final id = state.value!.packageInfo!.packageId;
+        return packageKit.install(
+          id,
+          onlyTrusted: await packageKit.isTrusted(id),
+        );
+      },
     );
   }
 
@@ -130,9 +136,13 @@ class DebModel extends _$DebModel {
     assert(state.value?.packageInfo != null);
     return _packageKitAction(
       DebTransactionKind.update,
-      () => packageKit.update(
-        updateId ?? state.value!.packageInfo!.packageId,
-      ),
+      () async {
+        final id = updateId ?? state.value!.packageInfo!.packageId;
+        return packageKit.update(
+          id,
+          onlyTrusted: await packageKit.isTrusted(id),
+        );
+      },
     );
   }
 

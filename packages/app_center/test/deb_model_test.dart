@@ -87,7 +87,26 @@ void main() {
           name: 'testdeb',
           version: '1.0',
         ),
+        onlyTrusted: true,
       ),
+    ).called(1);
+  });
+
+  test('install drops the trusted-only flag for untrusted packages', () async {
+    final packageKit = createMockPackageKitService(
+      packageInfo: packageInfo,
+      transactionId: 42,
+    );
+    when(packageKit.isTrusted(any)).thenAnswer((_) async => false);
+    createMockAppstreamService(component: component);
+    final container = ProviderContainer();
+    container.listen(debModelProvider('testdeb'), (_, _) {});
+    await container.read(debModelProvider('testdeb').future);
+
+    await container.read(debModelProvider('testdeb').notifier).installDeb();
+
+    verify(
+      packageKit.install(any, onlyTrusted: false),
     ).called(1);
   });
 
@@ -116,8 +135,28 @@ void main() {
           name: 'testdeb',
           version: '1.0',
         ),
+        onlyTrusted: true,
       ),
     ).called(1);
+  });
+
+  test('update drops the trusted-only flag for untrusted packages', () async {
+    final packageKit = createMockPackageKitService(
+      packageInfo: packageInfo,
+      transactionId: 42,
+      packageUpdates: PackageKitUpdateDetailEvent(
+        packageId: packageInfo.packageId,
+      ),
+    );
+    when(packageKit.isTrusted(any)).thenAnswer((_) async => false);
+    createMockAppstreamService(component: component);
+    final container = ProviderContainer();
+    container.listen(debModelProvider('testdeb'), (_, _) {});
+    await container.read(debModelProvider('testdeb').future);
+
+    await container.read(debModelProvider('testdeb').notifier).updateDeb();
+
+    verify(packageKit.update(any, onlyTrusted: false)).called(1);
   });
 
   test('hasUpdate when an installable update exists', () async {
@@ -164,7 +203,7 @@ void main() {
         .read(debModelProvider('testdeb').notifier)
         .updateDeb(updateId: updateId);
     expect(outcome, PackageKitMutationOutcome.success);
-    verify(packageKit.update(updateId)).called(1);
+    verify(packageKit.update(updateId, onlyTrusted: true)).called(1);
   });
 
   test('no hasUpdate when the update is blocked (phased)', () async {

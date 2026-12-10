@@ -532,7 +532,10 @@ MockPackageKitService createMockPackageKitService({
           id.name: packageFiles![id.name]!,
     };
   });
-  when(packageKit.install(any)).thenAnswer((_) async => transactionId);
+  when(packageKit.isTrusted(any)).thenAnswer((_) async => true);
+  when(
+    packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
+  ).thenAnswer((_) async => transactionId);
   when(packageKit.installAll(any)).thenAnswer((_) async => transactionId);
   when(packageKit.simulateInstall(any)).thenAnswer(
     (_) async => simulatedInstall ?? [],
@@ -544,7 +547,9 @@ MockPackageKitService createMockPackageKitService({
   when(
     packageKit.getUpdateDetails(any),
   ).thenAnswer((_) async => packageUpdates);
-  when(packageKit.update(any)).thenAnswer((_) async => transactionId);
+  when(
+    packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+  ).thenAnswer((_) async => transactionId);
   when(
     packageKit.updateAllPackages(any),
   ).thenAnswer((_) async => transactionId);
