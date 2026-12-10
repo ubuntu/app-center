@@ -395,7 +395,6 @@
         }
     },
     "appDetailsUninstallDataNote": "App data isn't shared between package formats.",
-    "appDetailsUninstallBothAuthNote": "You will be asked to authenticate twice.",
     "appDetailsPackageFormatsLearnMore": "Learn more about package formats",
     "appDetailsPackageNameLabel": "Package name",
     "appDetailsPackageDetailsLabel": "Package details",

@@ -137,14 +137,6 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
                   color: theme.hintColor,
                 ),
               ),
-              // Snap and deb removals are authorized separately.
-              if (chosen == UninstallSelection.both)
-                Text(
-                  l10n.appDetailsUninstallBothAuthNote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.hintColor,
-                  ),
-                ),
               const SizedBox(height: kPagePadding),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

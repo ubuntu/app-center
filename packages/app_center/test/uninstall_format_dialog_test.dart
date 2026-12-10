@@ -254,13 +254,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // Only removing both asks for authentication twice.
-    final note = find.text(tester.l10n.appDetailsUninstallBothAuthNote);
-    expect(note, findsNothing);
-
     await tester.tap(find.text(tester.l10n.appDetailsUninstallBothLabel));
     await tester.pump();
-    expect(note, findsOneWidget);
 
     await tester.tap(find.text(tester.l10n.snapActionRemoveLabel).last);
     await tester.pumpAndSettle();
