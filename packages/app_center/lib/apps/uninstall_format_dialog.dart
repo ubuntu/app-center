@@ -71,15 +71,12 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
       for (final format in state?.formats ?? const <FormatOption>[])
         if (format.installState == InstallState.installed) format,
     ]..sort((a, b) => b.format.index.compareTo(a.format.index));
-    final first = options.firstOrNull;
-    if (first != null && _selected == null) {
-      _selected = switch (first.format) {
-        PackageFormat.snap => UninstallSelection.snap,
-        PackageFormat.deb => UninstallSelection.deb,
-      };
+    // Removing both formats is the default choice.
+    if (options.isNotEmpty && _selected == null) {
+      _selected = UninstallSelection.both;
     }
-
     final chosen = _selected;
+
     // The choice is blocked when its format cannot be removed, or when the
     // Both choice covers a format that cannot be removed.
     final blocked = switch (chosen) {
