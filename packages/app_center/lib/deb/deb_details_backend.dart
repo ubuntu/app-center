@@ -212,6 +212,8 @@ PackageSourceSnapshot debSnapshotFromData(
   updatePackageId: data.updatePackageId,
   activeTransactionId: data.activeTransactionId,
   activeTransactionKind: data.activeTransactionKind,
+  isPreparing: data.isPreparing,
+  hasUpdate: data.hasUpdate,
   mutations: mutations,
   icon: icon,
   installSize: installSize,
@@ -251,6 +253,8 @@ PackageSourceSnapshot _debSnapshot({
   int? activeTransactionId,
   DebTransactionKind? activeTransactionKind,
   FieldState<ByteSize> updateSize = const FieldState<ByteSize>.unavailable(),
+  bool isPreparing = false,
+  bool hasUpdate = false,
 }) {
   final packageId = packageInfo?.packageId;
   final installed = packageInfo?.info == PackageKitInfo.installed;
@@ -304,6 +308,14 @@ PackageSourceSnapshot _debSnapshot({
       ? null
       : _mutationKind(mutation.kind);
   final percentage = (ownMutation ?? mutation)?.percentage;
+  // While the trust check runs there is no transaction or mutation yet,
+  // but the action is already under way and must stay cancellable.
+  // The kind follows the action the page can offer: install when not
+  // installed, update when an update is available, remove otherwise.
+  final preparing = isPreparing && kind == null;
+  final operationKind = preparing
+      ? _preparingKind(installed: installed, hasUpdate: hasUpdate)
+      : kind;
 
   return debSnapshotFromComponent(id, component, icon: icon).copyWith(
     installState: packageInfo == null
@@ -328,13 +340,13 @@ PackageSourceSnapshot _debSnapshot({
           candidate: installedRelease ?? installCandidate,
         ),
     ],
-    activeOperation: kind == null
+    activeOperation: operationKind == null
         ? null
         : ObservedOperation(
-            kind: kind,
+            kind: operationKind,
             targetId: packageId?.name,
             progress: percentage == null ? null : percentage / 100,
-            cancellable: ownTransaction != null,
+            cancellable: ownTransaction != null || preparing,
           ),
   );
 }
@@ -392,6 +404,15 @@ Map<AppLink, String> _links(AppstreamComponent component) => Map.fromEntries(
       )
       .map((url) => MapEntry(AppLink.fromAppstream(url.type), url.url)),
 );
+
+OperationKind _preparingKind({
+  required bool installed,
+  required bool hasUpdate,
+}) => !installed
+    ? OperationKind.install
+    : hasUpdate
+    ? OperationKind.update
+    : OperationKind.remove;
 
 OperationKind _ownOperationKind(
   DebTransactionKind? kind, {

@@ -55,6 +55,7 @@ DebData _data({
   PackageKitPackageId? updatePackageId,
   int? activeTransactionId,
   DebTransactionKind? activeTransactionKind,
+  bool isPreparing = false,
   bool withPackage = true,
 }) {
   final subscription = const Stream<PackageKitServiceError>.empty().listen(
@@ -77,6 +78,7 @@ DebData _data({
     details: PackageKitDetailsEvent(packageId: _installedId, size: 40),
     activeTransactionId: activeTransactionId,
     activeTransactionKind: activeTransactionKind,
+    isPreparing: isPreparing,
   );
 }
 
@@ -184,6 +186,58 @@ void main() {
       final operation = snapshot.activeOperation!;
       expect(operation.kind, OperationKind.install);
       expect(operation.targetId, 'test-app');
+      expect(operation.progress, 0.4);
+      expect(operation.cancellable, isTrue);
+    });
+
+    test('preparing install is a cancellable operation without progress', () {
+      final snapshot = debSnapshotFromData(
+        _data(info: PackageKitInfo.available, isPreparing: true),
+      );
+      final operation = snapshot.activeOperation!;
+      expect(operation.kind, OperationKind.install);
+      expect(operation.targetId, 'test-app');
+      expect(operation.progress, isNull);
+      expect(operation.cancellable, isTrue);
+    });
+
+    test('preparing update is a cancellable operation without progress', () {
+      final snapshot = debSnapshotFromData(
+        _data(updatePackageId: _updateId, isPreparing: true),
+      );
+      final operation = snapshot.activeOperation!;
+      expect(operation.kind, OperationKind.update);
+      expect(operation.progress, isNull);
+      expect(operation.cancellable, isTrue);
+    });
+
+    test('preparing remove is a cancellable operation without progress', () {
+      final snapshot = debSnapshotFromData(_data(isPreparing: true));
+      final operation = snapshot.activeOperation!;
+      expect(operation.kind, OperationKind.remove);
+      expect(operation.progress, isNull);
+      expect(operation.cancellable, isTrue);
+    });
+
+    test('preparing yields to an own transaction', () {
+      final snapshot = debSnapshotFromData(
+        _data(
+          info: PackageKitInfo.available,
+          activeTransactionId: 7,
+          activeTransactionKind: DebTransactionKind.update,
+          isPreparing: true,
+        ),
+        mutations: const [
+          PackageKitMutation(
+            transactionId: 7,
+            kind: PackageKitMutationKind.update,
+            packageIds: [_installedId],
+            percentage: 40,
+          ),
+        ],
+      );
+      final operation = snapshot.activeOperation!;
+      expect(operation.kind, OperationKind.update);
       expect(operation.progress, 0.4);
       expect(operation.cancellable, isTrue);
     });
