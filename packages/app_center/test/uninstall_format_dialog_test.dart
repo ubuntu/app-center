@@ -188,7 +188,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    // The first installed format (Snap) is preselected; pick Deb instead.
+    // Both is preselected; pick Deb instead.
     await tester.tap(find.text(tester.l10n.managePagePackageTypeDeb));
     await tester.pump();
     await tester.tap(find.text(tester.l10n.snapActionRemoveLabel).last);
@@ -200,7 +200,7 @@ void main() {
     expect(choice!.isSingle(PackageFormat.deb), isTrue);
   });
 
-  testWidgets('returns Both when chosen', (tester) async {
+  testWidgets('preselects Both and returns it', (tester) async {
     late Future<UninstallSelection?> result;
     await tester.pumpWidget(
       ProviderScope(
@@ -254,8 +254,15 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(tester.l10n.appDetailsUninstallBothLabel));
-    await tester.pump();
+    // Both is the default choice, so removing directly removes everything.
+    expect(
+      tester
+          .widget<RadioGroup<UninstallSelection>>(
+            find.byType(RadioGroup<UninstallSelection>),
+          )
+          .groupValue,
+      UninstallSelection.both,
+    );
 
     await tester.tap(find.text(tester.l10n.snapActionRemoveLabel).last);
     await tester.pumpAndSettle();
