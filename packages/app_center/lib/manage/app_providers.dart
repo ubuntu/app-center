@@ -11,6 +11,7 @@ import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:snapd/snapd.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'app_providers.g.dart';
@@ -40,12 +41,37 @@ final appSortOrderProvider = StateProvider<AppSortOrder>(
   (_) => AppSortOrder.alphabeticalAsc,
 );
 
+/// Snaps that finished updating while the cached local snap list still holds
+/// their previous revision, keyed by snap name.
+///
+/// Rebuilding [InstalledApps] reads that cached list, so without this an
+/// updated snap would go back to its old version. Invalidating the list
+/// instead would reload it and make the page flicker.
+final refreshedSnapsProvider =
+    StateProvider<Map<String, ({int staleRevision, Snap snap})>>((_) => {});
+
+/// Replaces the cached snaps that [refreshedSnapsProvider] knows are stale.
+SnapListState withRefreshedSnaps(
+  SnapListState cached,
+  Map<String, ({int staleRevision, Snap snap})> refreshed,
+) => cached.copyWith(
+  snaps: cached.snaps.map((snap) {
+    final fresh = refreshed[snap.name];
+    return fresh != null && fresh.staleRevision == snap.revision
+        ? fresh.snap
+        : snap;
+  }),
+);
+
 /// Combines snap and deb updates into a single sorted list of apps with
 /// pending updates, used to populate the "Updates" section of the manage page.
 @riverpod
 Future<List<ManageAppData>> appUpdates(Ref ref) async {
   final snapUpdates = await ref.watch(snapUpdatesModelProvider.future);
-  final localSnaps = await ref.watch(localSnapsProvider.future);
+  final localSnaps = withRefreshedSnaps(
+    await ref.watch(localSnapsProvider.future),
+    ref.read(refreshedSnapsProvider),
+  );
   final debUpdates = await ref.watch(localDebUpdatesModelProvider.future);
 
   // `snapUpdatesModelProvider` lists the refresh candidates from the store, so
@@ -82,7 +108,10 @@ class InstalledApps extends _$InstalledApps {
   /// Registers listeners to re-apply filters when filter/sort state changes.
   @override
   Future<List<ManageAppData>> build() async {
-    final snapListState = await ref.watch(localSnapsProvider.future);
+    final snapListState = withRefreshedSnaps(
+      await ref.watch(localSnapsProvider.future),
+      ref.read(refreshedSnapsProvider),
+    );
     final debs = await ref.watch(localDebsProvider.future);
     final refreshableSnaps = (await ref.read(
       snapUpdatesModelProvider.future,
@@ -199,6 +228,26 @@ class InstalledApps extends _$InstalledApps {
     if (debInfo.activeTransactionId == null) return;
     await _packageKit.cancelTransaction(debInfo.activeTransactionId!);
     _updateDebTransactionId(debId, null);
+  }
+
+  /// Adds a freshly updated snap to the installed list without reloading, and
+  /// remembers it so that a later rebuild doesn't bring back the old version.
+  void addSnapToList(Snap snap) {
+    if (!state.hasValue) return;
+    final cached = ref.read(localSnapsProvider).value?.getSnap(snap.name);
+    if (cached != null) {
+      ref.read(refreshedSnapsProvider.notifier).state = {
+        ...ref.read(refreshedSnapsProvider),
+        snap.name: (staleRevision: cached.revision, snap: snap),
+      };
+    }
+    _allApps = [
+      ..._allApps.where(
+        (app) => app is! ManageSnapData || app.snap.name != snap.name,
+      ),
+      ManageAppData.snap(snap: snap),
+    ];
+    _applyFilters();
   }
 
   /// Removes a deb from [_allApps] and re-applies filters.
