@@ -117,8 +117,9 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     // the list without a deb that no longer has an update to install.
     final deb = state.value!.where((d) => d.id == debId).firstOrNull;
     if (deb == null || deb.updatePackageId == null) return;
-    // A second request while this deb is still being prepared does nothing.
-    if (_isPreparing(debId)) return;
+    // A second request while this deb is being prepared or updated does
+    // nothing, e.g. Update All pressed during a single update.
+    if (_isPreparing(debId) || deb.activeTransactionId != null) return;
     int? transactionId;
     _cancelRequested.remove(debId);
     _setPreparing(debId, preparing: true);

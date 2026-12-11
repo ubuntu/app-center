@@ -905,6 +905,46 @@ void main() {
       ).called(1);
     });
 
+    test('updateAll during a single update does not start another', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService(transactionId: 42);
+      final running = Completer<void>();
+      when(
+        mockPackageKit.waitTransaction(any),
+      ).thenAnswer((_) => running.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final single = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      expect(
+        container
+            .read(localDebUpdatesModelProvider)
+            .value!
+            .single
+            .activeTransactionId,
+        42,
+      );
+
+      await model.updateAll();
+      running.complete();
+      await single;
+
+      verify(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      ).called(1);
+    });
+
     test(
       'cancelAll while the transaction is being created cancels it',
       () async {
