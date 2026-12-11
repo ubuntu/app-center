@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_center/l10n.dart';
 import 'package:app_center/manage/app_providers.dart';
 import 'package:app_center/manage/local_deb_providers.dart';
@@ -143,7 +145,6 @@ void main() {
         );
 
         container.listen(installedAppsProvider, (_, _) {});
-        container.listen(filteredLocalSnapsProvider, (_, _) {});
 
         final updates = await container.read(snapUpdatesModelProvider.future);
         expect(updates.snaps.snapNames, contains('test'));
@@ -178,10 +179,6 @@ void main() {
           container.read(installedAppsProvider).value!.map((a) => a.name),
           contains('test'),
         );
-        expect(
-          container.read(filteredLocalSnapsProvider).value!.snaps.snapNames,
-          contains('test'),
-        );
       },
     );
 
@@ -201,7 +198,11 @@ void main() {
         apps: [const SnapApp(name: 'test')],
       );
 
+      // Holds back the next load of the local debs, to keep a rebuild running.
+      var debsGate = Future<void>.value();
+
       Future<(ProviderContainer, MockSnapdService)> setUpUpdate() async {
+        debsGate = Future<void>.value();
         final storeSnap = createSnap(
           name: 'test',
           version: '2.0',
@@ -223,7 +224,10 @@ void main() {
         );
         final container = createContainer(
           overrides: [
-            localDebsProvider.overrideWith((ref) async => []),
+            localDebsProvider.overrideWith((ref) async {
+              await debsGate;
+              return <LocalDebInfo>[];
+            }),
             showLocalSystemAppsProvider.overrideWith((ref) => true),
           ],
         );
@@ -265,6 +269,49 @@ void main() {
         // revision.
         container.invalidate(localDebsProvider);
         await container.read(installedAppsProvider.future);
+
+        expect(installedVersion(container), '2.0');
+      });
+
+      test('a reloaded local list wins over the remembered update', () async {
+        final (container, service) = await setUpUpdate();
+        when(service.getSnap(any)).thenAnswer((_) async => updatedSnap);
+
+        final model = container.read(snapModelProvider('test').notifier);
+        await model.refresh(removeFromList: true);
+        expect(installedVersion(container), '2.0');
+
+        // The snap is reverted to the revision the old cache held, and the
+        // local list is reloaded.
+        container.invalidate(localSnapsProvider);
+        await container.read(installedAppsProvider.future);
+
+        expect(installedVersion(container), '1.0');
+      });
+
+      test('an update patched during a rebuild survives it', () async {
+        final (container, _) = await setUpUpdate();
+
+        // A rebuild starts and is still waiting for the local debs.
+        final gate = Completer<void>();
+        debsGate = gate.future;
+        container.invalidate(localDebsProvider);
+        await settle();
+
+        // What `SnapModel.refresh` does once the update is done.
+        container
+            .read(snapUpdatesModelProvider.notifier)
+            .removeFromList('test');
+        container
+            .read(installedAppsProvider.notifier)
+            .addSnapToList(updatedSnap);
+        expect(installedVersion(container), '2.0');
+
+        gate.complete();
+        await settle();
+        // Applying the filters again shows what the rebuild produced.
+        container.read(appSortOrderProvider.notifier).state =
+            AppSortOrder.alphabeticalDesc;
 
         expect(installedVersion(container), '2.0');
       });

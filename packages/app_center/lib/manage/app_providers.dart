@@ -41,25 +41,26 @@ final appSortOrderProvider = StateProvider<AppSortOrder>(
   (_) => AppSortOrder.alphabeticalAsc,
 );
 
-/// Snaps that finished updating while the cached local snap list still holds
-/// their previous revision, keyed by snap name.
+/// Snaps that finished updating, each with the cached local snap list that
+/// does not know about it yet, keyed by snap name.
 ///
 /// Rebuilding [InstalledApps] reads that cached list, so without this an
 /// updated snap would go back to its old version. Invalidating the list
-/// instead would reload it and make the page flicker.
+/// instead would reload it and make the page flicker. An entry only applies to
+/// the very list it was recorded against, so it is dropped once the list is
+/// reloaded.
 final refreshedSnapsProvider =
-    StateProvider<Map<String, ({int staleRevision, Snap snap})>>((_) => {});
+    StateProvider<Map<String, ({SnapListState cache, Snap snap})>>((_) => {});
 
-/// Replaces the cached snaps that [refreshedSnapsProvider] knows are stale.
+/// Replaces the snaps of [cached] that [refreshedSnapsProvider] knows are
+/// stale.
 SnapListState withRefreshedSnaps(
   SnapListState cached,
-  Map<String, ({int staleRevision, Snap snap})> refreshed,
+  Map<String, ({SnapListState cache, Snap snap})> refreshed,
 ) => cached.copyWith(
   snaps: cached.snaps.map((snap) {
     final fresh = refreshed[snap.name];
-    return fresh != null && fresh.staleRevision == snap.revision
-        ? fresh.snap
-        : snap;
+    return fresh != null && identical(fresh.cache, cached) ? fresh.snap : snap;
   }),
 );
 
@@ -68,11 +69,12 @@ SnapListState withRefreshedSnaps(
 @riverpod
 Future<List<ManageAppData>> appUpdates(Ref ref) async {
   final snapUpdates = await ref.watch(snapUpdatesModelProvider.future);
+  final cachedLocalSnaps = await ref.watch(localSnapsProvider.future);
+  final debUpdates = await ref.watch(localDebUpdatesModelProvider.future);
   final localSnaps = withRefreshedSnaps(
-    await ref.watch(localSnapsProvider.future),
+    cachedLocalSnaps,
     ref.read(refreshedSnapsProvider),
   );
-  final debUpdates = await ref.watch(localDebUpdatesModelProvider.future);
 
   // `snapUpdatesModelProvider` lists the refresh candidates from the store, so
   // each of those carries the version on offer, not the one installed. Pair it
@@ -108,14 +110,17 @@ class InstalledApps extends _$InstalledApps {
   /// Registers listeners to re-apply filters when filter/sort state changes.
   @override
   Future<List<ManageAppData>> build() async {
-    final snapListState = withRefreshedSnaps(
-      await ref.watch(localSnapsProvider.future),
-      ref.read(refreshedSnapsProvider),
-    );
+    final cachedLocalSnaps = await ref.watch(localSnapsProvider.future);
     final debs = await ref.watch(localDebsProvider.future);
     final refreshableSnaps = (await ref.read(
       snapUpdatesModelProvider.future,
     )).snaps.map((s) => s.name);
+    // Read after the last await: an update that finishes while this rebuild is
+    // running patches the list before the rebuild replaces it.
+    final snapListState = withRefreshedSnaps(
+      cachedLocalSnaps,
+      ref.read(refreshedSnapsProvider),
+    );
 
     final snapApps = snapListState.snaps
         .where((s) => !refreshableSnaps.contains(s.name))
@@ -234,11 +239,11 @@ class InstalledApps extends _$InstalledApps {
   /// remembers it so that a later rebuild doesn't bring back the old version.
   void addSnapToList(Snap snap) {
     if (!state.hasValue) return;
-    final cached = ref.read(localSnapsProvider).value?.getSnap(snap.name);
-    if (cached != null) {
+    final cache = ref.read(localSnapsProvider).value;
+    if (cache != null) {
       ref.read(refreshedSnapsProvider.notifier).state = {
         ...ref.read(refreshedSnapsProvider),
-        snap.name: (staleRevision: cached.revision, snap: snap),
+        snap.name: (cache: cache, snap: snap),
       };
     }
     _allApps = [

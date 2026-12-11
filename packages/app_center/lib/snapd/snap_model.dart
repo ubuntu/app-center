@@ -162,6 +162,7 @@ class SnapModel extends _$SnapModel {
     final storeSnap = snapData.storeSnap;
     final selectedChannel = channel ?? snapData.selectedChannel;
 
+    _forgetRefreshed();
     final changeId = await _snapd.refresh(
       snapData.name,
       channel: selectedChannel,
@@ -175,11 +176,6 @@ class SnapModel extends _$SnapModel {
         ref
             .read(snapUpdatesModelProvider.notifier)
             .removeFromList(snapData.name);
-        unawaited(
-          ref
-              .read(filteredLocalSnapsProvider.notifier)
-              .addToList(snapData.localSnap!),
-        );
         // The update worked, so a failure to read the new snapshot must not
         // report it as failed or leave the lists stale.
         var freshSnap = snapData.localSnap;
@@ -206,6 +202,14 @@ class SnapModel extends _$SnapModel {
     ref.read(filteredLocalSnapsProvider.notifier).removeFromList(snapName);
   }
 
+  /// Drops what Manage remembers about an earlier update of this snap, now
+  /// that its revision is about to change again.
+  void _forgetRefreshed() {
+    final refreshed = ref.read(refreshedSnapsProvider.notifier);
+    if (!refreshed.state.containsKey(snapName)) return;
+    refreshed.state = {...refreshed.state}..remove(snapName);
+  }
+
   Future<void> revert() async {
     assert(state.hasValue, 'The snap must be loaded before reverting it');
     assert(
@@ -213,6 +217,7 @@ class SnapModel extends _$SnapModel {
       'The snap must be installed before reverting it',
     );
 
+    _forgetRefreshed();
     // Optimistically hide the Revert action to prevent multiple consecutive reverts
     final currentData = state.value!;
     state = AsyncData(currentData.copyWith(hasPreviousLocalRevision: false));
