@@ -741,18 +741,253 @@ void main() {
       await container.read(localDebUpdatesModelProvider.notifier).updateAll();
 
       // Verify updates were called
-      verify(mockPackageKit.update(any)).called(2);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(2);
 
       // Verify list is now empty (both removed after update)
       updates = container.read(localDebUpdatesModelProvider).value!;
       expect(updates, isEmpty);
     });
 
+    test(
+      'updateAll drops the trusted-only flag for untrusted updates',
+      () async {
+        registerMockSnapdService(installedSnaps: []);
+
+        final mockPackageKit = createMockPackageKitService();
+        when(mockPackageKit.isTrusted(any)).thenAnswer((_) async => false);
+
+        final container = createContainer(
+          overrides: [
+            localDebsProvider.overrideWith(
+              (ref) async => [defaultDebWithUpdate],
+            ),
+            showLocalSystemAppsProvider.overrideWith((ref) => true),
+          ],
+        );
+        await container.read(installedAppsProvider.future);
+        await container.read(localDebUpdatesModelProvider.future);
+
+        await container.read(localDebUpdatesModelProvider.notifier).updateAll();
+
+        verify(
+          mockPackageKit.isTrusted(
+            const PackageKitPackageId(name: 'inkscape', version: '1.3'),
+          ),
+        ).called(1);
+        verify(mockPackageKit.update(any, onlyTrusted: false)).called(1);
+        verifyNever(mockPackageKit.update(any, onlyTrusted: true));
+      },
+    );
+
+    test('cancelAll during the trust check stops the batch', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+      // ignore: close_sinks
+      final errorStream = registerMockErrorStreamControllerService();
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final batch = model.updateAll();
+      await settle();
+      await model.cancelAll();
+      check.complete(true);
+      await batch;
+
+      verifyNever(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+      verifyNever(errorStream.add(any));
+      expect(container.read(currentlyUpdatingAllDebsProvider), isEmpty);
+    });
+
+    test('cancelling one deb during its trust check keeps it quiet', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+      // ignore: close_sinks
+      final errorStream = registerMockErrorStreamControllerService();
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+        ],
+      );
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final update = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      await model.cancelTransaction(defaultDebWithUpdate.id);
+      check.complete(true);
+      await expectLater(update, throwsA(isA<PackageKitTransactionCancelled>()));
+
+      verifyNever(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+      verifyNever(errorStream.add(any));
+    });
+
+    test('a second update during the trust check does nothing', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final first = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      expect(
+        container.read(preparingDebUpdatesProvider),
+        {defaultDebWithUpdate.id},
+      );
+      // The second call must not clear a cancel requested for the first one.
+      await model.cancelTransaction(defaultDebWithUpdate.id);
+      await model.updateDeb(defaultDebWithUpdate.id);
+      check.complete(true);
+      await expectLater(first, throwsA(isA<PackageKitTransactionCancelled>()));
+
+      verifyNever(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
+      expect(container.read(preparingDebUpdatesProvider), isEmpty);
+    });
+
+    test('a second update during the trust check starts only one', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final check = Completer<bool>();
+      when(mockPackageKit.isTrusted(any)).thenAnswer((_) => check.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final first = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      await model.updateDeb(defaultDebWithUpdate.id);
+      check.complete(true);
+      await first;
+
+      verify(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      ).called(1);
+    });
+
+    test('updateAll during a single update does not start another', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService(transactionId: 42);
+      final running = Completer<void>();
+      when(
+        mockPackageKit.waitTransaction(any),
+      ).thenAnswer((_) => running.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      container.listen(installedAppsProvider, (_, _) {});
+      await container.read(installedAppsProvider.future);
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final single = model.updateDeb(defaultDebWithUpdate.id);
+      await settle();
+      expect(
+        container
+            .read(localDebUpdatesModelProvider)
+            .value!
+            .single
+            .activeTransactionId,
+        42,
+      );
+
+      await model.updateAll();
+      running.complete();
+      await single;
+
+      verify(
+        mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+      ).called(1);
+    });
+
+    test(
+      'cancelAll while the transaction is being created cancels it',
+      () async {
+        registerMockSnapdService(installedSnaps: []);
+
+        final mockPackageKit = createMockPackageKitService();
+        final creating = Completer<int>();
+        when(
+          mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+        ).thenAnswer((_) => creating.future);
+        // ignore: close_sinks
+        final errorStream = registerMockErrorStreamControllerService();
+
+        final container = createContainer(
+          overrides: [
+            localDebsProvider.overrideWith(
+              (ref) async => [defaultDebWithUpdate],
+            ),
+            showLocalSystemAppsProvider.overrideWith((ref) => true),
+          ],
+        );
+        await container.read(installedAppsProvider.future);
+        await container.read(localDebUpdatesModelProvider.future);
+        final model = container.read(localDebUpdatesModelProvider.notifier);
+
+        final batch = model.updateAll();
+        await settle();
+        await model.cancelAll();
+        creating.complete(42);
+        await batch;
+
+        verify(mockPackageKit.cancelTransaction(42)).called(1);
+        verifyNever(mockPackageKit.waitTransaction(any));
+        verifyNever(errorStream.add(any));
+      },
+    );
+
     test('updateAll reports errors to error stream', () async {
       registerMockSnapdService(installedSnaps: []);
 
       final mockPackageKit = createMockPackageKitService();
-      when(mockPackageKit.update(any)).thenThrow(Exception('Update failed'));
+      when(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .thenThrow(Exception('Update failed'));
 
       // ignore: close_sinks
       final errorStream = registerMockErrorStreamControllerService();
@@ -880,7 +1115,8 @@ void main() {
       await container.read(localDebUpdatesModelProvider.notifier).updateAll();
 
       // A genuine failure must not stop the batch: both were attempted.
-      verify(mockPackageKit.update(any)).called(2);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(2);
       verify(errorStream.add(any)).called(1);
 
       final updates = container.read(localDebUpdatesModelProvider).value!;
@@ -928,7 +1164,8 @@ void main() {
 
       /* Only the first update was attempted — cancelling must not start
          the next transaction, which would prompt for auth again. */
-      verify(mockPackageKit.update(any)).called(1);
+      verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+          .called(1);
       verifyNever(errorStream.add(any));
 
       final updates = container.read(localDebUpdatesModelProvider).value!;

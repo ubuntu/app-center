@@ -165,7 +165,10 @@ class ManageAppActions extends ConsumerWidget {
     LocalDebInfo debInfo,
     bool isCompulsory,
   ) {
-    final hasActiveTransaction = debInfo.activeTransactionId != null;
+    final hasActiveTransaction =
+        debInfo.activeTransactionId != null ||
+        (showOnlyUpdate &&
+            ref.watch(preparingDebUpdatesProvider).contains(debInfo.id));
 
     if (hasActiveTransaction) {
       final progress = ref.watch(

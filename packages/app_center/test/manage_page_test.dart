@@ -1084,6 +1084,45 @@ void main() {
     expect(find.text(tester.l10n.snapActionUpdatingLabel), findsNothing);
   });
 
+  testWidgets('deb update tile shows cancel while the update is preparing', (
+    tester,
+  ) async {
+    final deb = createLocalDebInfo(
+      id: 'gimp',
+      name: 'GIMP',
+      packageName: 'gimp',
+      version: '2.10',
+      updatePackageId: const PackageKitPackageId(name: 'gimp', version: '2.11'),
+    );
+
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          currentDesktopsProvider.overrideWithValue(['GNOME']),
+          preparingDebUpdatesProvider.overrideWith((ref) => {'gimp'}),
+          packageKitTransactionProgressProvider.overrideWithBuild(
+            (ref, transactionId) => null,
+          ),
+        ],
+        child: ManageAppActions(
+          app: ManageAppData.localDeb(debInfo: deb),
+          showOnlyUpdate: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(tester.l10n.snapActionUpdatingLabel), findsOneWidget);
+    expect(
+      find.buttonWithText(tester.l10n.snapActionCancelLabel),
+      findsOneWidget,
+    );
+    expect(
+      find.buttonWithText(tester.l10n.snapActionUpdateLabel),
+      findsNothing,
+    );
+  });
+
   testWidgets('update all triggers both snap refresh and deb update', (
     tester,
   ) async {
@@ -1131,7 +1170,8 @@ void main() {
     ).called(1);
 
     // Verify deb update was called
-    verify(mockPackageKit.update(any)).called(1);
+    verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
+        .called(1);
   });
 }
 

@@ -18,6 +18,10 @@ part 'local_deb_providers.g.dart';
 /// below can read it without importing that model back, which would be a cycle.
 final currentlyUpdatingAllDebsProvider = StateProvider<List<String>>((_) => []);
 
+/// Debs whose update was requested but has no transaction yet, e.g. while its
+/// trust is being checked.
+final preparingDebUpdatesProvider = StateProvider<Set<String>>((_) => {});
+
 /// Tracks whether a silent deb updates check is in progress.
 final isSilentlyCheckingDebUpdatesProvider = StateProvider<bool>((_) => false);
 
