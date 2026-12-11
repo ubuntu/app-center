@@ -226,16 +226,10 @@ class _ActionBar extends ConsumerWidget {
       }
       final choice = await showUninstallFormatDialog(context, entry);
       if (!context.mounted || choice == null) return;
-      final actions = [
-        for (final format in state.formats)
-          if (format.installState == InstallState.installed &&
-              format.action != null &&
-              (choice.isBoth || choice.isSingle(format.format)))
-            format.action!,
-      ];
-      if (actions.any((action) => !action.enabled)) return;
+      // Every action is validated before the first one starts, so a disabled
+      // uninstall leaves both formats untouched.
       await model.executeSeveral(
-        [for (final action in actions) action.id],
+        choice.actionIds(state.formats),
         confirmUninstall: (dependents) => confirmUninstallWithDependents(
           context,
           appName: state.app.name.valueOrNull ?? state.app.appId,
@@ -271,7 +265,7 @@ class _ActionBar extends ConsumerWidget {
             else if (primary != null)
               YaruSplitButton(
                 onPressed: primary.kind == ActionKind.uninstall
-                    ? runUninstall
+                    ? (primary.enabled ? () => unawaited(runUninstall()) : null)
                     : run(primary),
                 child: Text(
                   primary.kind.localize(l10n),
@@ -285,7 +279,9 @@ class _ActionBar extends ConsumerWidget {
               ),
             if (uninstall != null && primary?.kind != ActionKind.uninstall)
               OutlinedButton(
-                onPressed: runUninstall,
+                onPressed: uninstall.enabled
+                    ? () => unawaited(runUninstall())
+                    : null,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
             if (state.formats.length > 1)

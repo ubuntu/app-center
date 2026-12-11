@@ -423,56 +423,68 @@ void main() {
     expect(view().app.name.valueOrNull, 'Snap App');
   });
 
-  test('uninstalls both formats one after the other', () async {
-    final initial = await start(
-      snap: createSourceSnapshot(testSnapKey, installState: _installed),
-      deb: createSourceSnapshot(testDebKey, installState: _installed),
-    );
-    final uninstalls = [
-      for (final format in initial.formats) format.action!,
-    ];
-    expect(uninstalls, hasLength(2));
+  group('uninstalling several formats', () {
+    Future<List<ActionId>> startBoth() async {
+      final initial = await start(
+        snap: createSourceSnapshot(testSnapKey, installState: _installed),
+        deb: createSourceSnapshot(testDebKey, installState: _installed),
+      );
+      final ids = [for (final format in initial.formats) format.action!.id];
+      expect(ids, hasLength(2));
+      return ids;
+    }
 
-    final receipts = model().executeSeveral(
-      [for (final action in uninstalls) action.id],
-    );
-    await settle();
+    test('runs them one after the other', () async {
+      final ids = await startBoth();
 
-    // Only the first uninstall starts, because the coordinator locks the
-    // whole identity while it is running.
-    expect(backend.executed, hasLength(1));
-    expect(backend.executed.single.$1, testSnapKey);
+      final receipt = await model().executeSeveral(ids);
+      await settle();
 
-    backend.complete(testSnapKey, OperationOutcome.success);
-    await settle();
+      // Only the first uninstall starts, because the coordinator locks the
+      // whole identity while it is running.
+      expect(receipt, isA<AcceptedCommand>());
+      expect(backend.executed, hasLength(1));
+      expect(backend.executed.single.$1, testSnapKey);
 
-    expect(backend.executed, hasLength(2));
-    expect(backend.executed[1].$1, testDebKey);
-    expect(backend.executed[1].$2.kind, OperationKind.remove);
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
 
-    backend.complete(testDebKey, OperationOutcome.success);
-    expect(await receipts, isA<AcceptedCommand>());
-  });
+      expect(backend.executed, hasLength(2));
+      expect(backend.executed[1].$1, testDebKey);
+      expect(backend.executed[1].$2.kind, OperationKind.remove);
+    });
 
-  test('stops uninstalling both formats when the first fails', () async {
-    final initial = await start(
-      snap: createSourceSnapshot(testSnapKey, installState: _installed),
-      deb: createSourceSnapshot(testDebKey, installState: _installed),
-    );
+    test('continues after the page is left', () async {
+      final ids = await startBoth();
 
-    final receipts = model().executeSeveral([
-      for (final format in initial.formats) format.action!.id,
-    ]);
-    await settle();
+      await model().executeSeveral(ids);
+      await settle();
+      // The model is auto-disposed once nothing listens to it any more.
+      subscription?.close();
+      await settle();
 
-    backend.complete(testSnapKey, OperationOutcome.failed);
-    await settle();
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
 
-    expect(
-      await receipts,
-      const CommandReceipt.rejected(CommandRejection.failed),
-    );
-    expect(backend.executed, hasLength(1));
+      expect(backend.executed, hasLength(2));
+      expect(backend.executed[1].$1, testDebKey);
+    });
+
+    test('starts nothing when an action is stale', () async {
+      final ids = await startBoth();
+
+      final receipt = await model().executeSeveral([
+        ids.first,
+        const ActionId('stale'),
+      ]);
+      await settle();
+
+      expect(
+        receipt,
+        const CommandReceipt.rejected(CommandRejection.staleAction),
+      );
+      expect(backend.executed, isEmpty);
+    });
   });
 
   group('uninstall confirmation', () {

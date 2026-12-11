@@ -6,6 +6,7 @@ import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/unified_app_page.dart';
+import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/widgets/widgets.dart';
@@ -200,22 +201,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text(tester.l10n.appDetailsUninstallBothLabel), findsOneWidget);
-    expect(
-      find.text(
-        tester.l10n.appDetailsUninstallChooseMessage('Snap App', 'Deb', 'Snap'),
-      ),
-      findsOneWidget,
-    );
-
-    // Cancel leaves both formats installed.
-    await tester.tap(find.text(tester.l10n.snapActionCancelLabel));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      find.text(tester.l10n.appDetailsUninstallBothLabel),
-      findsNothing,
-    );
+    // The dialog's content and cancel behavior are covered by its own tests.
+    expect(find.byType(UninstallFormatDialog), findsOneWidget);
+    expect(find.byType(ActiveChangeStatus), findsNothing);
   });
 
   testWidgets('uninstalls a single installed format directly', (tester) async {

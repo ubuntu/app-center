@@ -56,6 +56,74 @@ void main() {
     expect(backend.executed.single.$2.targetId, 'latest/stable');
   });
 
+  group('sequences', () {
+    test('start the next request once the previous one succeeded', () async {
+      final receipt = coordinator().acceptSequence([
+        _request(testSnapKey, kind: OperationKind.remove),
+        _request(testDebKey, kind: OperationKind.remove),
+      ]);
+      await settle();
+
+      expect(receipt, isA<AcceptedCommand>());
+      expect(backend.executed.map((e) => e.$1), [testSnapKey]);
+
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
+
+      expect(backend.executed.map((e) => e.$1), [testSnapKey, testDebKey]);
+    });
+
+    test('wait as long as the previous one takes', () async {
+      coordinator().acceptSequence([
+        _request(testSnapKey),
+        _request(testDebKey),
+      ]);
+      // A long authentication prompt must not cost the following request.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(backend.executed, hasLength(1));
+
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
+
+      expect(backend.executed, hasLength(2));
+    });
+
+    for (final outcome in [
+      OperationOutcome.failed,
+      OperationOutcome.cancelled,
+    ]) {
+      test('are dropped after the previous one is $outcome', () async {
+        coordinator().acceptSequence([
+          _request(testSnapKey),
+          _request(testDebKey),
+        ]);
+        backend.complete(testSnapKey, outcome);
+        await settle();
+
+        expect(backend.executed.map((e) => e.$1), [testSnapKey]);
+      });
+    }
+
+    test('are rejected as a whole when the first request is', () async {
+      coordinator().accept(_request(testSnapKey));
+
+      final receipt = coordinator().acceptSequence([
+        _request(testSnapKey),
+        _request(testDebKey),
+      ]);
+
+      expect(receipt, const CommandReceipt.rejected(CommandRejection.busy));
+      expect(backend.executed, hasLength(1));
+    });
+
+    test('an empty one completes immediately', () {
+      expect(
+        coordinator().acceptSequence(const []),
+        const CommandReceipt.completed(),
+      );
+    });
+  });
+
   test('completes through reconciliation', () async {
     backend.afterReconcile[testSnapKey] = createSourceSnapshot(
       testSnapKey,
