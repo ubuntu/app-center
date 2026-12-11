@@ -5,6 +5,7 @@ import 'package:app_center/apps/app_details_state.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
@@ -30,7 +31,9 @@ extension UninstallSelectionX on UninstallSelection {
   /// The uninstall action ids of the installed [options] this choice covers.
   List<ActionId> actionIds(List<FormatOption> options) => [
     for (final option in options)
-      if (option.action != null && (isBoth || isSingle(option.format)))
+      if (option.installState == InstallState.installed &&
+          option.action != null &&
+          (isBoth || isSingle(option.format)))
         option.action!.id,
   ];
 }
@@ -83,10 +86,11 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
       final selected? when selected.isBoth => options.any(
         (option) => option.action?.enabled != true,
       ),
+      // The format may stop being installed while the dialog is open.
       final selected? =>
         options
-                .firstWhere((option) => option.format == selected.format)
-                .action
+                .firstWhereOrNull((option) => option.format == selected.format)
+                ?.action
                 ?.enabled !=
             true,
       null => true,

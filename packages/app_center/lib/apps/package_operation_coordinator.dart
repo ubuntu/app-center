@@ -55,6 +55,7 @@ abstract class OperationRequest with _$OperationRequest {
 @Riverpod(keepAlive: true)
 class PackageOperationCoordinator extends _$PackageOperationCoordinator {
   var _nextId = 0;
+  final _completions = <OperationId, Completer<OperationOutcome>>{};
 
   @override
   List<TrackedOperation> build() => const [];
@@ -84,8 +85,42 @@ class PackageOperationCoordinator extends _$PackageOperationCoordinator {
       targetCandidate: request.targetCandidate,
     );
     state = [...state, operation];
+    _completions[operation.id] = Completer();
     unawaited(_run(backend, operation));
     return CommandReceipt.accepted(operation.id);
+  }
+
+  /// Accepts [requests] one after the other.
+  ///
+  /// The first request is accepted right away and its receipt returned. Each
+  /// following request starts once the previous operation finished
+  /// successfully; the first failure, cancellation or rejection drops the
+  /// rest. The sequence is driven by the coordinator, so it keeps going when
+  /// the page that started it is closed.
+  CommandReceipt acceptSequence(List<OperationRequest> requests) {
+    if (requests.isEmpty) return const CommandReceipt.completed();
+    final first = requests.first;
+    final receipt = accept(first);
+    if (receipt is AcceptedCommand && requests.length > 1) {
+      unawaited(_continueSequence(receipt.operationId, requests.sublist(1)));
+    }
+    return receipt;
+  }
+
+  Future<void> _continueSequence(
+    OperationId running,
+    List<OperationRequest> rest,
+  ) async {
+    var done = _completions[running]!.future;
+    for (final request in rest) {
+      if (await done != OperationOutcome.success) return;
+      final receipt = accept(request);
+      if (receipt is! AcceptedCommand) {
+        _log.info('Sequenced operation was not accepted: $receipt');
+        return;
+      }
+      done = _completions[receipt.operationId]!.future;
+    }
   }
 
   /// Requests cancellation; tracking continues until a terminal state.
@@ -160,6 +195,7 @@ class PackageOperationCoordinator extends _$PackageOperationCoordinator {
       _log.error('Reconciliation after ${operation.id} failed: $e');
     }
     _update(operation.id, (op) => op.copyWith(phase: OperationPhase.done));
+    _completions.remove(operation.id)?.complete(outcome);
     _prune();
   }
 
