@@ -163,6 +163,7 @@ void main() {
     verify(
       mockTransaction.installPackages(
         [const PackageKitPackageId(name: 'foo', version: '1.0')],
+        transactionFlags: {PackageKitTransactionFlag.onlyTrusted},
       ),
     ).called(1);
     final transaction = packageKit.getTransaction(id);
@@ -190,7 +191,12 @@ void main() {
       const PackageKitPackageId(name: 'bar', version: '2.0'),
     ];
     final id = await packageKit.installAll(packages);
-    verify(mockTransaction.installPackages(packages)).called(1);
+    verify(
+      mockTransaction.installPackages(
+        packages,
+        transactionFlags: {PackageKitTransactionFlag.onlyTrusted},
+      ),
+    ).called(1);
     final transaction = packageKit.getTransaction(id);
     expect(transaction, isNotNull);
     completer.complete();
@@ -200,7 +206,7 @@ void main() {
 
   group('simulateInstall', () {
     test(
-      'uses simulation and returns only added or replaced packages',
+      'uses simulation and returns added, replaced or untrusted packages',
       () async {
         final events = [
           for (final info in [
@@ -228,7 +234,7 @@ void main() {
         addTearDown(packageKit.dispose);
         final ids = [events.first.packageId];
         final packages = await packageKit.simulateInstall(ids);
-        expect(packages, events.take(4));
+        expect(packages, [...events.take(4), events.last]);
         verify(
           transaction.installPackages(
             ids,
@@ -756,6 +762,7 @@ void main() {
     verify(
       mockTransaction.installPackages(
         [const PackageKitPackageId(name: 'foo', version: '1.0')],
+        transactionFlags: {PackageKitTransactionFlag.onlyTrusted},
       ),
     ).called(1);
     final transaction = packageKit.getTransaction(id);
@@ -1034,7 +1041,131 @@ void main() {
     });
   });
 
-  test('updateAll', () async {
+  test('install without the trusted-only flag', () async {
+    final mockTransaction = createMockPackageKitTransaction();
+    final packageKit = PackageKitService(
+      dbus: createMockDbusClient(),
+      client: createMockPackageKitClient(transaction: mockTransaction),
+      fs: MemoryFileSystem.test(),
+    );
+    await packageKit.activateService();
+    const package = PackageKitPackageId(name: 'foo', version: '1.0');
+    await packageKit.install(package, onlyTrusted: false);
+    verify(
+      mockTransaction.installPackages([package], transactionFlags: {}),
+    ).called(1);
+  });
+
+  test('update without the trusted-only flag', () async {
+    final mockTransaction = createMockPackageKitTransaction();
+    final packageKit = PackageKitService(
+      dbus: createMockDbusClient(),
+      client: createMockPackageKitClient(transaction: mockTransaction),
+      fs: MemoryFileSystem.test(),
+    );
+    await packageKit.activateService();
+    const package = PackageKitPackageId(name: 'foo', version: '1.0');
+    await packageKit.update(package, onlyTrusted: false);
+    verify(
+      mockTransaction.updatePackages([package], transactionFlags: {}),
+    ).called(1);
+  });
+
+  group('isTrusted', () {
+    const package = PackageKitPackageId(name: 'foo', version: '1.0');
+
+    PackageKitService serviceWith(PackageKitTransaction transaction) =>
+        PackageKitService(
+          dbus: createMockDbusClient(),
+          client: createMockPackageKitClient(transaction: transaction),
+          fs: MemoryFileSystem.test(),
+        );
+
+    test('is false when the simulation reports an untrusted package', () async {
+      final packageKit = serviceWith(
+        createMockPackageKitTransaction(
+          events: const [
+            PackageKitPackageEvent(
+              info: PackageKitInfo.untrusted,
+              packageId: package,
+              summary: 'foo',
+            ),
+          ],
+        ),
+      );
+      addTearDown(packageKit.dispose);
+      expect(await packageKit.isTrusted(package), isFalse);
+    });
+
+    test('is true when every planned package is trusted', () async {
+      final packageKit = serviceWith(
+        createMockPackageKitTransaction(
+          events: const [
+            PackageKitPackageEvent(
+              info: PackageKitInfo.installing,
+              packageId: package,
+              summary: 'foo',
+            ),
+          ],
+        ),
+      );
+      addTearDown(packageKit.dispose);
+      expect(await packageKit.isTrusted(package), isTrue);
+    });
+
+    test('is true when the simulation fails', () async {
+      final packageKit = serviceWith(
+        createMockPackageKitTransaction(exit: PackageKitExit.failed),
+      );
+      addTearDown(packageKit.dispose);
+      expect(await packageKit.isTrusted(package), isTrue);
+    });
+
+    test('does not publish a failed simulation to the error stream', () async {
+      final packageKit = serviceWith(
+        createMockPackageKitTransaction(
+          exit: PackageKitExit.failed,
+          events: const [
+            PackageKitErrorCodeEvent(
+              code: PackageKitError.packageNotFound,
+              details: 'not available as an update candidate',
+            ),
+          ],
+        ),
+      );
+      addTearDown(packageKit.dispose);
+      final errors = <PackageKitServiceError>[];
+      final sub = packageKit.errorStream.listen(errors.add);
+      addTearDown(sub.cancel);
+
+      expect(await packageKit.isTrusted(package), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(errors, isEmpty);
+    });
+  });
+
+  test('update', () async {
+    final mockTransaction = createMockPackageKitTransaction();
+    final mockClient = createMockPackageKitClient(transaction: mockTransaction);
+    final packageKit = PackageKitService(
+      dbus: createMockDbusClient(),
+      client: mockClient,
+      fs: MemoryFileSystem.test(),
+    );
+    await packageKit.activateService();
+
+    const package = PackageKitPackageId(name: 'foo', version: '1.0');
+    final id = await packageKit.update(package);
+    await packageKit.waitTransaction(id);
+    verify(
+      mockTransaction.updatePackages(
+        [package],
+        transactionFlags: {PackageKitTransactionFlag.onlyTrusted},
+      ),
+    ).called(1);
+  });
+
+  test('updateAllPackages', () async {
     final mockTransaction = createMockPackageKitTransaction();
     final mockClient = createMockPackageKitClient(transaction: mockTransaction);
     final packageKit = PackageKitService(
@@ -1048,8 +1179,14 @@ void main() {
       const PackageKitPackageId(name: 'foo', version: '1.0'),
       const PackageKitPackageId(name: 'bar', version: '2.0'),
     ];
-    await packageKit.updateAll(packages);
-    verify(mockTransaction.updatePackages(packages)).called(1);
+    final id = await packageKit.updateAllPackages(packages);
+    await packageKit.waitTransaction(id);
+    verify(
+      mockTransaction.updatePackages(
+        packages,
+        transactionFlags: {PackageKitTransactionFlag.onlyTrusted},
+      ),
+    ).called(1);
   });
 
   test('getInstalledPackages', () async {
@@ -1340,7 +1477,7 @@ void main() {
       final events = <PackageKitMutation>[];
       packageKit.mutationEvents.listen(events.add);
 
-      await packageKit.updateAll([foo, bar]);
+      await packageKit.updateAllPackages([foo, bar]);
       await pumpEventQueue();
 
       expect(events.first.kind, PackageKitMutationKind.update);
@@ -1417,7 +1554,12 @@ void main() {
 
     test('start failure is terminal', () async {
       final transaction = createMockPackageKitTransaction();
-      when(transaction.installPackages(any)).thenThrow(Exception('denied'));
+      when(
+        transaction.installPackages(
+          any,
+          transactionFlags: anyNamed('transactionFlags'),
+        ),
+      ).thenThrow(Exception('denied'));
       final packageKit = createService(transaction);
       final events = <PackageKitMutation>[];
       packageKit.mutationEvents.listen(events.add);
