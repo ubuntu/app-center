@@ -107,9 +107,9 @@ scripts:
   upgrade: melos pub upgrade
 
   # run the app in dev mode
-  start: >
+  start: >-
     melos exec -c 1 --flutter --scope=app_center -- \
-      flutter run "$@"
+      flutter run
 
   # generate protobuf files in app_center_ratings_client
   protoc:
