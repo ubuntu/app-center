@@ -162,7 +162,6 @@ class SnapModel extends _$SnapModel {
     final storeSnap = snapData.storeSnap;
     final selectedChannel = channel ?? snapData.selectedChannel;
 
-    _forgetRefreshed();
     final changeId = await _snapd.refresh(
       snapData.name,
       channel: selectedChannel,
@@ -172,7 +171,11 @@ class SnapModel extends _$SnapModel {
     );
     _updateChangeId(changeId);
     return _listenUntilDone(changeId, ref).then((completedSuccessfully) async {
-      if (removeFromList && completedSuccessfully) {
+      if (!completedSuccessfully) return false;
+      if (!removeFromList) {
+        // Its revision changed, so what was remembered about it is stale.
+        _forgetRefreshed();
+      } else {
         ref
             .read(snapUpdatesModelProvider.notifier)
             .removeFromList(snapData.name);
@@ -186,9 +189,11 @@ class SnapModel extends _$SnapModel {
         }
         if (freshSnap != null) {
           ref.read(installedAppsProvider.notifier).addSnapToList(freshSnap);
+        } else {
+          _forgetRefreshed();
         }
       }
-      return completedSuccessfully;
+      return true;
     });
   }
 
@@ -202,8 +207,8 @@ class SnapModel extends _$SnapModel {
     ref.read(filteredLocalSnapsProvider.notifier).removeFromList(snapName);
   }
 
-  /// Drops what Manage remembers about an earlier update of this snap, now
-  /// that its revision is about to change again.
+  /// Drops what Manage remembers about an earlier update of this snap, once
+  /// its revision has changed again.
   void _forgetRefreshed() {
     final refreshed = ref.read(refreshedSnapsProvider.notifier);
     if (!refreshed.state.containsKey(snapName)) return;
@@ -217,7 +222,6 @@ class SnapModel extends _$SnapModel {
       'The snap must be installed before reverting it',
     );
 
-    _forgetRefreshed();
     // Optimistically hide the Revert action to prevent multiple consecutive reverts
     final currentData = state.value!;
     state = AsyncData(currentData.copyWith(hasPreviousLocalRevision: false));
@@ -227,6 +231,9 @@ class SnapModel extends _$SnapModel {
       _updateChangeId(changeId);
       await _listenUntilDone(changeId, ref);
 
+      // The installed list still holds the version before the revert.
+      _forgetRefreshed();
+      ref.invalidate(localSnapsProvider);
       // After successful revert, force refresh to update version and revert availability
       ref.invalidateSelf();
     } on SnapdException catch (e) {

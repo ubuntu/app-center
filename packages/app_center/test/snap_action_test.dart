@@ -316,6 +316,44 @@ void main() {
         expect(installedVersion(container), '2.0');
       });
 
+      test(
+        'reverting shows the reverted version in the installed row',
+        () async {
+          final (container, service) = await setUpUpdate();
+          when(service.getSnap(any)).thenAnswer((_) async => updatedSnap);
+
+          final model = container.read(snapModelProvider('test').notifier);
+          await model.refresh(removeFromList: true);
+          expect(installedVersion(container), '2.0');
+
+          // snapd goes back to the old revision.
+          when(service.getSnap(any)).thenAnswer((_) async => localSnap);
+          await container.read(snapModelProvider('test').future);
+          await model.revert();
+          await settle();
+
+          expect(installedVersion(container), '1.0');
+        },
+      );
+
+      test('a failed revert keeps the updated version', () async {
+        final (container, service) = await setUpUpdate();
+        when(service.getSnap(any)).thenAnswer((_) async => updatedSnap);
+
+        final model = container.read(snapModelProvider('test').notifier);
+        await model.refresh(removeFromList: true);
+        when(service.revert(any)).thenThrow(
+          SnapdException(message: 'cannot revert', kind: 'internal-error'),
+        );
+        await container.read(snapModelProvider('test').future);
+
+        await expectLater(model.revert(), throwsA(isA<SnapdException>()));
+        container.invalidate(localDebsProvider);
+        await settle();
+
+        expect(installedVersion(container), '2.0');
+      });
+
       test('a failing getSnap does not report the update as failed', () async {
         final (container, service) = await setUpUpdate();
         when(service.getSnap(any)).thenThrow(
