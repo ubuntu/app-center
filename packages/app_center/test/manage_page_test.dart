@@ -1170,8 +1170,9 @@ void main() {
     ).called(1);
 
     // Verify deb update was called
-    verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
-        .called(1);
+    verify(
+      mockPackageKit.updateAllPackages(any, onlyTrusted: true),
+    ).called(1);
   });
 }
 

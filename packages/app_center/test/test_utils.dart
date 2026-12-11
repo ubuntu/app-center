@@ -551,7 +551,7 @@ MockPackageKitService createMockPackageKitService({
     packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
   ).thenAnswer((_) async => transactionId);
   when(
-    packageKit.updateAllPackages(any),
+    packageKit.updateAllPackages(any, onlyTrusted: anyNamed('onlyTrusted')),
   ).thenAnswer((_) async => transactionId);
   when(packageKit.whatProvides(any)).thenAnswer((_) async => packageEvents!);
   when(packageKit.remove(any, allowDeps: anyNamed('allowDeps')))

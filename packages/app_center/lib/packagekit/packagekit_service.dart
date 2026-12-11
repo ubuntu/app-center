@@ -509,19 +509,19 @@ class PackageKitService {
         ),
       );
 
-  /// Whether installing or updating to `packageId` pulls in only trusted
+  /// Whether installing or updating to `packageIds` pulls in only trusted
   /// packages. Simulated transactions report untrusted packages instead of
   /// failing, so this is the only way to find out before the real transaction.
   /// Returns true when the simulation itself fails, so the safer flag is kept.
-  Future<bool> isTrusted(PackageKitPackageId packageId) async {
+  Future<bool> isTrusted(Iterable<PackageKitPackageId> packageIds) async {
     try {
       final planned = await simulateInstall(
-        [packageId],
+        packageIds,
         publishErrors: false,
       );
       return !planned.any((info) => info.info == PackageKitInfo.untrusted);
     } on Exception catch (error) {
-      log.warning('Could not simulate installing $packageId: $error');
+      log.warning('Could not simulate installing $packageIds: $error');
       return true;
     }
   }
@@ -671,12 +671,16 @@ class PackageKitService {
   );
 
   /// Creates a transaction that updates all of the given packages by
-  /// `packageId` and returns the transaction ID.
+  /// `packageId` and returns the transaction ID. Pass `onlyTrusted: false` when
+  /// [isTrusted] reports an untrusted package among them.
   Future<int> updateAllPackages(
-    Iterable<PackageKitPackageId> packageIds,
-  ) async => _createTransaction(
-    action: (transaction) =>
-        transaction.updatePackages(packageIds, transactionFlags: _onlyTrusted),
+    Iterable<PackageKitPackageId> packageIds, {
+    bool onlyTrusted = true,
+  }) async => _createTransaction(
+    action: (transaction) => transaction.updatePackages(
+      packageIds,
+      transactionFlags: onlyTrusted ? _onlyTrusted : const {},
+    ),
     mutation: (
       kind: PackageKitMutationKind.update,
       packageIds: packageIds.toList(),
