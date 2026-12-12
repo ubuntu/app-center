@@ -423,6 +423,70 @@ void main() {
     expect(view().app.name.valueOrNull, 'Snap App');
   });
 
+  group('uninstalling several formats', () {
+    Future<List<ActionId>> startBoth() async {
+      final initial = await start(
+        snap: createSourceSnapshot(testSnapKey, installState: _installed),
+        deb: createSourceSnapshot(testDebKey, installState: _installed),
+      );
+      final ids = [for (final format in initial.formats) format.action!.id];
+      expect(ids, hasLength(2));
+      return ids;
+    }
+
+    test('runs them one after the other', () async {
+      final ids = await startBoth();
+
+      final receipt = await model().executeSeveral(ids);
+      await settle();
+
+      // Only the first uninstall starts, because the coordinator locks the
+      // whole identity while it is running.
+      expect(receipt, isA<AcceptedCommand>());
+      expect(backend.executed, hasLength(1));
+      expect(backend.executed.single.$1, testSnapKey);
+
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
+
+      expect(backend.executed, hasLength(2));
+      expect(backend.executed[1].$1, testDebKey);
+      expect(backend.executed[1].$2.kind, OperationKind.remove);
+    });
+
+    test('continues after the page is left', () async {
+      final ids = await startBoth();
+
+      await model().executeSeveral(ids);
+      await settle();
+      // The model is auto-disposed once nothing listens to it any more.
+      subscription?.close();
+      await settle();
+
+      backend.complete(testSnapKey, OperationOutcome.success);
+      await settle();
+
+      expect(backend.executed, hasLength(2));
+      expect(backend.executed[1].$1, testDebKey);
+    });
+
+    test('starts nothing when an action is stale', () async {
+      final ids = await startBoth();
+
+      final receipt = await model().executeSeveral([
+        ids.first,
+        const ActionId('stale'),
+      ]);
+      await settle();
+
+      expect(
+        receipt,
+        const CommandReceipt.rejected(CommandRejection.staleAction),
+      );
+      expect(backend.executed, isEmpty);
+    });
+  });
+
   group('uninstall confirmation', () {
     Future<AppDetailsViewState> startInstalled() => start(
       snap: createSourceSnapshot(testSnapKey, installState: _installed),

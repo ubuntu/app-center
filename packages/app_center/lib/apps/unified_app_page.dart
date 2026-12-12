@@ -9,6 +9,7 @@ import 'package:app_center/apps/app_title_bar.dart';
 import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/apps/package_format_dialog.dart';
 import 'package:app_center/apps/uninstall_dependents_dialog.dart';
+import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/constants.dart';
 import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
@@ -203,6 +204,40 @@ class _ActionBar extends ConsumerWidget {
           )
         : null;
 
+    // The uninstall actions of the formats currently installed.
+    final installedActions = [
+      for (final format in state.formats)
+        if (format.installState == InstallState.installed) format.action,
+    ].nonNulls.toList();
+
+    Future<void> runUninstall() async {
+      if (installedActions.length < 2) {
+        final action = installedActions.single;
+        if (!action.enabled) return;
+        await model.execute(
+          action.id,
+          confirmUninstall: (dependents) => confirmUninstallWithDependents(
+            context,
+            appName: state.app.name.valueOrNull ?? state.app.appId,
+            dependents: dependents,
+          ),
+        );
+        return;
+      }
+      final choice = await showUninstallFormatDialog(context, entry);
+      if (!context.mounted || choice == null) return;
+      // Every action is validated before the first one starts, so a disabled
+      // uninstall leaves both formats untouched.
+      await model.executeSeveral(
+        choice.actionIds(state.formats),
+        confirmUninstall: (dependents) => confirmUninstallWithDependents(
+          context,
+          appName: state.app.name.valueOrNull ?? state.app.appId,
+          dependents: dependents,
+        ),
+      );
+    }
+
     // The action buttons are not text content; dragging over them should not
     // select their labels.
     return SelectionContainer.disabled(
@@ -229,7 +264,9 @@ class _ActionBar extends ConsumerWidget {
               )
             else if (primary != null)
               YaruSplitButton(
-                onPressed: run(primary),
+                onPressed: primary.kind == ActionKind.uninstall
+                    ? (primary.enabled ? () => unawaited(runUninstall()) : null)
+                    : run(primary),
                 child: Text(
                   primary.kind.localize(l10n),
                   overflow: TextOverflow.ellipsis,
@@ -240,9 +277,11 @@ class _ActionBar extends ConsumerWidget {
                 onPressed: run(action),
                 child: Text(action.kind.localize(l10n)),
               ),
-            if (uninstall != null)
+            if (uninstall != null && primary?.kind != ActionKind.uninstall)
               OutlinedButton(
-                onPressed: run(uninstall),
+                onPressed: uninstall.enabled
+                    ? () => unawaited(runUninstall())
+                    : null,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
             if (state.formats.length > 1)

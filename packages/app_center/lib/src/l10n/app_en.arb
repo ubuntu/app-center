@@ -352,6 +352,49 @@
             }
         }
     },
+    "appDetailsUninstallChooseMessage": "{appName} is installed as a {first} and a {second}. Which one do you want to uninstall?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            },
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Both",
+    "appDetailsUninstallBothDescription": "Removes {appName} completely",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Version {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Version {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "App data isn't shared between package formats.",
     "appDetailsPackageFormatsLearnMore": "Learn more about package formats",
     "appDetailsPackageNameLabel": "Package name",
     "appDetailsPackageDetailsLabel": "Package details",

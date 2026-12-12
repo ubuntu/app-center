@@ -107,21 +107,8 @@ class AppDetailsModel extends _$AppDetailsModel {
     ActionId actionId, {
     Future<bool> Function(List<String> dependents)? confirmUninstall,
   }) async {
-    final view = state.value;
-    if (view != null && !view.decided) {
-      return const CommandReceipt.rejected(CommandRejection.busy);
-    }
-    final binding = view?.bindings[actionId];
-    if (binding == null) {
-      return const CommandReceipt.rejected(CommandRejection.staleAction);
-    }
-    if (binding.disabledReason != null) {
-      return CommandReceipt.rejected(
-        binding.disabledReason == DisabledReason.busy
-            ? CommandRejection.busy
-            : CommandRejection.disabled,
-      );
-    }
+    final (binding, rejection) = _bindingOf(actionId);
+    if (binding == null) return rejection!;
 
     final coordinator = ref.read(packageOperationCoordinatorProvider.notifier);
     switch (binding.kind) {
@@ -144,43 +131,128 @@ class AppDetailsModel extends _$AppDetailsModel {
       case ActionKind.update:
       case ActionKind.uninstall:
       case ActionKind.switchChannel:
-        if (binding.kind == ActionKind.uninstall) {
-          final check = ref.read(uninstallCheckProvider.notifier);
-          if (!check.begin()) {
-            return const CommandReceipt.rejected(CommandRejection.busy);
-          }
-          try {
-            final List<String> dependents;
-            try {
-              dependents =
-                  await ref
-                      .read(
-                        packageDetailsBackendsProvider,
-                      )[binding.source.format]
-                      ?.listDependents(ref, binding.source) ??
-                  const <String>[];
-            } on Exception catch (error) {
-              ref.read(errorStreamControllerProvider).add(error);
-              return const CommandReceipt.rejected(CommandRejection.failed);
-            }
-            if (dependents.isNotEmpty &&
-                !(await confirmUninstall?.call(dependents) ?? false)) {
-              return const CommandReceipt.completed();
-            }
-          } finally {
-            check.end();
-          }
-        }
-        return coordinator.accept(
-          OperationRequest(
-            source: binding.source,
-            command: binding.command!,
-            targetLabel: binding.targetLabel,
-            targetCandidate: binding.targetCandidate,
-            lockKeys: _lockKeys(),
-          ),
+        final (request, failure) = await _prepare(
+          binding,
+          confirmUninstall: confirmUninstall,
         );
+        return request == null ? failure! : coordinator.accept(request);
     }
+  }
+
+  /// Runs [actionIds] one after the other.
+  ///
+  /// Every action is validated, and its uninstall confirmed, before anything
+  /// starts. The sequence is then handed to the coordinator, which locks every
+  /// source of the identity, waits for each operation to finish and stops at
+  /// the first one that fails or is cancelled. Because the coordinator outlives
+  /// the page, leaving it does not abort the remaining operations.
+  /// Used to uninstall both package formats of an app.
+  Future<CommandReceipt> executeSeveral(
+    List<ActionId> actionIds, {
+    Future<bool> Function(List<String> dependents)? confirmUninstall,
+  }) async {
+    if (actionIds.length <= 1) {
+      return actionIds.isEmpty
+          ? const CommandReceipt.completed()
+          : execute(actionIds.single, confirmUninstall: confirmUninstall);
+    }
+
+    final requests = <OperationRequest>[];
+    for (final id in actionIds) {
+      // The page may have been left while dependents were being confirmed.
+      if (!ref.mounted) {
+        return const CommandReceipt.rejected(CommandRejection.failed);
+      }
+      final (binding, rejection) = _bindingOf(id);
+      if (binding == null) return rejection!;
+      if (binding.command == null) {
+        return const CommandReceipt.rejected(CommandRejection.staleAction);
+      }
+      final (request, failure) = await _prepare(
+        binding,
+        confirmUninstall: confirmUninstall,
+      );
+      if (request == null) return failure!;
+      requests.add(request);
+    }
+    if (!ref.mounted) {
+      return const CommandReceipt.rejected(CommandRejection.failed);
+    }
+    return ref
+        .read(packageOperationCoordinatorProvider.notifier)
+        .acceptSequence(requests);
+  }
+
+  /// The binding of [actionId], or the reason it cannot be run.
+  (ActionBinding?, CommandReceipt?) _bindingOf(ActionId actionId) {
+    final view = state.value;
+    if (view != null && !view.decided) {
+      return (null, const CommandReceipt.rejected(CommandRejection.busy));
+    }
+    final binding = view?.bindings[actionId];
+    if (binding == null) {
+      return (
+        null,
+        const CommandReceipt.rejected(CommandRejection.staleAction),
+      );
+    }
+    if (binding.disabledReason != null) {
+      return (
+        null,
+        CommandReceipt.rejected(
+          binding.disabledReason == DisabledReason.busy
+              ? CommandRejection.busy
+              : CommandRejection.disabled,
+        ),
+      );
+    }
+    return (binding, null);
+  }
+
+  /// Builds the coordinator request of a mutating [binding], after checking
+  /// what an uninstall would also remove.
+  Future<(OperationRequest?, CommandReceipt?)> _prepare(
+    ActionBinding binding, {
+    Future<bool> Function(List<String> dependents)? confirmUninstall,
+  }) async {
+    if (binding.kind == ActionKind.uninstall) {
+      final check = ref.read(uninstallCheckProvider.notifier);
+      if (!check.begin()) {
+        return (null, const CommandReceipt.rejected(CommandRejection.busy));
+      }
+      try {
+        final List<String> dependents;
+        try {
+          dependents =
+              await ref
+                  .read(packageDetailsBackendsProvider)[binding.source.format]
+                  ?.listDependents(ref, binding.source) ??
+              const <String>[];
+        } on Exception catch (error) {
+          ref.read(errorStreamControllerProvider).add(error);
+          return (
+            null,
+            const CommandReceipt.rejected(CommandRejection.failed),
+          );
+        }
+        if (dependents.isNotEmpty &&
+            !(await confirmUninstall?.call(dependents) ?? false)) {
+          return (null, const CommandReceipt.completed());
+        }
+      } finally {
+        check.end();
+      }
+    }
+    return (
+      OperationRequest(
+        source: binding.source,
+        command: binding.command!,
+        targetLabel: binding.targetLabel,
+        targetCandidate: binding.targetCandidate,
+        lockKeys: _lockKeys(),
+      ),
+      null,
+    );
   }
 
   Future<void> cancel(OperationId operationId) async {
