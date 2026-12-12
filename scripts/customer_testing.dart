@@ -77,11 +77,6 @@ Future<bool> _prepare(Directory root) async {
 
 /// Runs the selected customer tests and reports any failures.
 Future<bool> _test(Directory root) async {
-  final codegenOk = await _withMelos(root, _runCodegen);
-  if (!codegenOk) {
-    return false;
-  }
-
   final selectedCases = _TestManifest.load(root, _manifestPath).cases;
 
   final appCenterPkg = Directory('${root.path}/$_appPackage');
