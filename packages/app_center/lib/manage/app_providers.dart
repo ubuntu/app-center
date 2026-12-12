@@ -11,6 +11,7 @@ import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:snapd/snapd.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'app_providers.g.dart';
@@ -40,13 +41,40 @@ final appSortOrderProvider = StateProvider<AppSortOrder>(
   (_) => AppSortOrder.alphabeticalAsc,
 );
 
+/// Snaps that finished updating, each with the cached local snap list that
+/// does not know about it yet, keyed by snap name.
+///
+/// Rebuilding [InstalledApps] reads that cached list, so without this an
+/// updated snap would go back to its old version. Invalidating the list
+/// instead would reload it and make the page flicker. An entry only applies to
+/// the very list it was recorded against, so it is dropped once the list is
+/// reloaded.
+final refreshedSnapsProvider =
+    StateProvider<Map<String, ({SnapListState cache, Snap snap})>>((_) => {});
+
+/// Replaces the snaps of [cached] that [refreshedSnapsProvider] knows are
+/// stale.
+SnapListState withRefreshedSnaps(
+  SnapListState cached,
+  Map<String, ({SnapListState cache, Snap snap})> refreshed,
+) => cached.copyWith(
+  snaps: cached.snaps.map((snap) {
+    final fresh = refreshed[snap.name];
+    return fresh != null && identical(fresh.cache, cached) ? fresh.snap : snap;
+  }),
+);
+
 /// Combines snap and deb updates into a single sorted list of apps with
 /// pending updates, used to populate the "Updates" section of the manage page.
 @riverpod
 Future<List<ManageAppData>> appUpdates(Ref ref) async {
   final snapUpdates = await ref.watch(snapUpdatesModelProvider.future);
-  final localSnaps = await ref.watch(localSnapsProvider.future);
+  final cachedLocalSnaps = await ref.watch(localSnapsProvider.future);
   final debUpdates = await ref.watch(localDebUpdatesModelProvider.future);
+  final localSnaps = withRefreshedSnaps(
+    cachedLocalSnaps,
+    ref.read(refreshedSnapsProvider),
+  );
 
   // `snapUpdatesModelProvider` lists the refresh candidates from the store, so
   // each of those carries the version on offer, not the one installed. Pair it
@@ -82,11 +110,17 @@ class InstalledApps extends _$InstalledApps {
   /// Registers listeners to re-apply filters when filter/sort state changes.
   @override
   Future<List<ManageAppData>> build() async {
-    final snapListState = await ref.watch(localSnapsProvider.future);
+    final cachedLocalSnaps = await ref.watch(localSnapsProvider.future);
     final debs = await ref.watch(localDebsProvider.future);
     final refreshableSnaps = (await ref.read(
       snapUpdatesModelProvider.future,
     )).snaps.map((s) => s.name);
+    // Read after the last await: an update that finishes while this rebuild is
+    // running patches the list before the rebuild replaces it.
+    final snapListState = withRefreshedSnaps(
+      cachedLocalSnaps,
+      ref.read(refreshedSnapsProvider),
+    );
 
     final snapApps = snapListState.snaps
         .where((s) => !refreshableSnaps.contains(s.name))
@@ -199,6 +233,26 @@ class InstalledApps extends _$InstalledApps {
     if (debInfo.activeTransactionId == null) return;
     await _packageKit.cancelTransaction(debInfo.activeTransactionId!);
     _updateDebTransactionId(debId, null);
+  }
+
+  /// Adds a freshly updated snap to the installed list without reloading, and
+  /// remembers it so that a later rebuild doesn't bring back the old version.
+  void addSnapToList(Snap snap) {
+    if (!state.hasValue) return;
+    final cache = ref.read(localSnapsProvider).value;
+    if (cache != null) {
+      ref.read(refreshedSnapsProvider.notifier).state = {
+        ...ref.read(refreshedSnapsProvider),
+        snap.name: (cache: cache, snap: snap),
+      };
+    }
+    _allApps = [
+      ..._allApps.where(
+        (app) => app is! ManageSnapData || app.snap.name != snap.name,
+      ),
+      ManageAppData.snap(snap: snap),
+    ];
+    _applyFilters();
   }
 
   /// Removes a deb from [_allApps] and re-applies filters.
