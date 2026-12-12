@@ -125,7 +125,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     _setPreparing(debId, preparing: true);
     try {
       final updateId = deb.updatePackageId!;
-      final onlyTrusted = await _packageKit.isTrusted(updateId);
+      final onlyTrusted = await _packageKit.isTrusted([updateId]);
       /* The trust check runs before the transaction exists, so a cancel that
          arrives meanwhile has no transaction id to act on. */
       if (_batchCancelled || _cancelRequested.remove(debId)) {
@@ -143,7 +143,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       }
       _setPreparing(debId, preparing: false);
       log.info('Update transaction started: $transactionId for $debId');
-      _updateTransactionId(debId, transactionId);
+      _updateTransactionId([debId], transactionId);
       await _packageKit.waitTransaction(transactionId);
       log.info('Update transaction completed: $transactionId for $debId');
       removeFromList(debId);
@@ -156,8 +156,8 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       ref.read(installedAppsProvider.notifier).addDebToList(updatedDeb);
     } on PackageKitTransactionCancelled {
       /* User cancelled (e.g. dismissed the polkit dialog) — not an error,
-         but propagate it so callers like [updateAll] can stop the batch
-         instead of triggering another authentication prompt. */
+         but propagate it so callers can tell it apart from a completed
+         update. */
       log.info('Update transaction cancelled: $transactionId for $debId');
       rethrow;
     } on Exception catch (e) {
@@ -168,7 +168,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       // Always clear the transaction state, even if cancelled or failed
       _setPreparing(debId, preparing: false);
       _cancelRequested.remove(debId);
-      _updateTransactionId(debId, null);
+      _updateTransactionId([debId], null);
     }
   }
 
@@ -177,79 +177,159 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
     if (!state.hasValue) return;
     final deb = state.value!.where((d) => d.id == debId).firstOrNull;
     if (deb?.activeTransactionId == null) {
-      if (_isPreparing(debId)) _cancelRequested.add(debId);
+      if (!_isPreparing(debId)) return;
+      // A deb of the running batch has no transaction of its own to cancel.
+      if (ref.read(currentlyUpdatingAllDebsProvider).contains(debId)) {
+        _batchCancelled = true;
+      } else {
+        _cancelRequested.add(debId);
+      }
       return;
     }
-    await _packageKit.cancelTransaction(deb!.activeTransactionId!);
-    _updateTransactionId(debId, null);
+    final cancelled = await _cancel(deb!.activeTransactionId!);
+    // A batch keeps running for a while after being cancelled, so its rows stay
+    // busy until [updateAll] clears them.
+    if (cancelled &&
+        !ref.read(currentlyUpdatingAllDebsProvider).contains(debId)) {
+      _updateTransactionId([debId], null);
+    }
   }
 
-  /// Updates all debs with pending updates sequentially. Collects any errors
-  /// per-deb and reports them to the error stream after all updates complete.
-  /// A user-initiated cancellation stops the whole batch.
+  /// Requests the cancellation of a transaction. PackageKit rejects it once the
+  /// transaction can no longer be cancelled, e.g. it is already cancelling,
+  /// which is not worth an error dialog.
+  Future<bool> _cancel(int transactionId) async {
+    try {
+      await _packageKit.cancelTransaction(transactionId);
+      return true;
+    } on Exception catch (e) {
+      log.warning('Failed to cancel transaction $transactionId: $e');
+      return false;
+    }
+  }
+
+  /// Updates all debs with pending updates in a single PackageKit transaction,
+  /// so apt runs once and at most one untrusted prompt is shown. Progress and
+  /// errors are per batch rather than per deb: a failure is reported once and
+  /// leaves every deb of the batch in the updates list.
   Future<void> updateAll() async {
     if (!state.hasValue) return;
-    final debIds = state.value!
-        .where((d) => d.hasUpdate)
-        .map((d) => d.id)
+    // A deb that is already being updated keeps its own transaction.
+    final debs = state.value!
+        .where(
+          (d) =>
+              d.hasUpdate &&
+              d.updatePackageId != null &&
+              d.activeTransactionId == null &&
+              !_isPreparing(d.id),
+        )
         .toList();
-    if (debIds.isEmpty) return;
+    if (debs.isEmpty) return;
 
-    final errors = <String, Exception>{};
+    final debIds = debs.map((d) => d.id).toList();
+    final packageIds = debs.map((d) => d.updatePackageId!).toList();
     _batchCancelled = false;
     ref.read(currentlyUpdatingAllDebsProvider.notifier).state = debIds;
-
     for (final debId in debIds) {
-      if (_batchCancelled) break;
-      try {
-        await updateDeb(debId);
-      } on PackageKitTransactionCancelled {
-        /* The user cancelled the batch — starting the next deb's transaction
-           would prompt for authentication again. */
-        break;
-      } on Exception catch (e) {
-        errors[debId] = e;
-      }
+      _setPreparing(debId, preparing: true);
     }
 
-    _batchCancelled = false;
-    ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
-    if (errors.isNotEmpty) {
-      for (final error in errors.values) {
-        ref.read(errorStreamControllerProvider).add(error);
+    int? transactionId;
+    try {
+      final onlyTrusted = await _packageKit.isTrusted(packageIds);
+      if (_batchCancelled) {
+        log.info('Update batch cancelled before it started: $debIds');
+        return;
       }
+      transactionId = await _packageKit.updateAllPackages(
+        packageIds,
+        onlyTrusted: onlyTrusted,
+      );
+      if (_batchCancelled) await _cancel(transactionId);
+      log.info('Update transaction started: $transactionId for $debIds');
+      _updateTransactionId(debIds, transactionId);
+      for (final debId in debIds) {
+        _setPreparing(debId, preparing: false);
+      }
+      await _packageKit.waitTransaction(transactionId);
+      log.info('Update transaction completed: $transactionId for $debIds');
+      for (final deb in debs) {
+        removeFromList(deb.id);
+        // Add the updated deb to the installed apps list (update cleared)
+        ref
+            .read(installedAppsProvider.notifier)
+            .addDebToList(
+              deb.copyWith(
+                updatePackageId: null,
+                activeTransactionId: null,
+                activeTransactionKind: null,
+              ),
+            );
+      }
+    } on PackageKitTransactionCancelled {
+      log.info('Update transaction cancelled: $transactionId for $debIds');
+    } on Exception catch (e) {
+      log.warning('Update transaction failed: $transactionId for $debIds: $e');
+      ref
+          .read(errorStreamControllerProvider)
+          .add(transactionFailureError(_packageKit, transactionId, e));
+    } finally {
+      for (final debId in debIds) {
+        _setPreparing(debId, preparing: false);
+      }
+      _updateTransactionId(debIds, null);
+      _batchCancelled = false;
+      ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
+      // Update transactions ending mid-batch don't reload these, see
+      // [reloadsInstalledPackages].
+      ref.invalidate(installedPackagesProvider);
+      ref.invalidate(debsWithUpdatesProvider);
     }
-    // Update transactions ending mid-batch don't reload these, see
-    // [reloadsInstalledPackages].
-    ref.invalidate(installedPackagesProvider);
-    ref.invalidate(debsWithUpdatesProvider);
   }
 
-  /// Cancels all in-progress transactions for the current bulk update.
-  /// Logs warnings for any cancellations that fail.
+  /// Cancels the in-progress transaction of the current bulk update.
+  ///
+  /// The transaction is looked up among PackageKit's active mutations rather
+  /// than on the tiles: it exists, and can be cancelled, before
+  /// `updateAllPackages` returns its id (e.g. while the authentication prompt
+  /// is open). If it does not exist yet, [updateAll] sees [_batchCancelled].
   Future<void> cancelAll() async {
     final debIds = ref.read(currentlyUpdatingAllDebsProvider);
-    if (debIds.isEmpty) return;
-
+    if (debIds.isEmpty || !state.hasValue) return;
     _batchCancelled = true;
-    for (final debId in debIds) {
-      try {
-        await cancelTransaction(debId);
-      } on Exception catch (e) {
-        log.warning('Failed to cancel transaction for $debId: $e');
-      }
-    }
 
-    ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
+    final names = state.value!
+        .where((d) => debIds.contains(d.id))
+        .map((d) => d.updatePackageId?.name)
+        .nonNulls
+        .toSet();
+    final transactionIds = {
+      ..._packageKit.activeMutations
+          .where(
+            (m) =>
+                m.kind == PackageKitMutationKind.update &&
+                !m.isTerminal &&
+                names.any(m.affects),
+          )
+          .map((m) => m.transactionId),
+      ...state.value!
+          .where((d) => debIds.contains(d.id))
+          .map((d) => d.activeTransactionId)
+          .nonNulls,
+    };
+    // [updateAll] clears the batch once its transaction ends.
+    for (final transactionId in transactionIds) {
+      await _cancel(transactionId);
+    }
   }
 
   /// Updates the active transaction for a deb in the current state,
   /// used to track which PackageKit update is running for a given deb.
-  void _updateTransactionId(String debId, int? transactionId) {
+  void _updateTransactionId(Iterable<String> debIds, int? transactionId) {
     if (!state.hasValue) return;
     state = AsyncData(
       state.value!.map((d) {
-        if (d.id == debId) {
+        if (debIds.contains(d.id)) {
           return d.copyWith(
             activeTransactionId: transactionId,
             activeTransactionKind: transactionId == null

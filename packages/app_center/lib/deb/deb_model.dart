@@ -116,7 +116,7 @@ class DebModel extends _$DebModel {
       DebTransactionKind.install,
       (cancelled) async {
         final id = state.value!.packageInfo!.packageId;
-        final onlyTrusted = await packageKit.isTrusted(id);
+        final onlyTrusted = await packageKit.isTrusted([id]);
         if (cancelled()) return null;
         return packageKit.install(id, onlyTrusted: onlyTrusted);
       },
@@ -148,7 +148,7 @@ class DebModel extends _$DebModel {
             updateId ??
             state.value!.updatePackageId ??
             state.value!.packageInfo!.packageId;
-        final onlyTrusted = await packageKit.isTrusted(id);
+        final onlyTrusted = await packageKit.isTrusted([id]);
         if (cancelled()) return null;
         return packageKit.update(id, onlyTrusted: onlyTrusted);
       },
