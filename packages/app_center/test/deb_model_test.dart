@@ -467,11 +467,12 @@ void main() {
       when(
         packageKit.waitTransaction(any),
       ).thenAnswer((_) => waitCompleter.future);
-      when(packageKit.cancelTransaction(any)).thenAnswer(
-        (_) async => waitCompleter.completeError(
+      when(packageKit.cancelTransaction(any)).thenAnswer((_) async {
+        waitCompleter.completeError(
           PackageKitTransactionCancelled('Transaction 42 was cancelled'),
-        ),
-      );
+        );
+        return true;
+      });
       createMockAppstreamService(component: component);
       final container = ProviderContainer();
       final states = <DebData>[];
@@ -504,6 +505,34 @@ void main() {
       expect(states.last.activeTransactionId, isNull);
     },
   );
+
+  test('a refused cancel keeps the transaction', () async {
+    final packageKit = createMockPackageKitService(
+      packageInfo: packageInfo,
+      transactionId: 42,
+    );
+    final waitCompleter = Completer<void>();
+    when(
+      packageKit.waitTransaction(any),
+    ).thenAnswer((_) => waitCompleter.future);
+    when(packageKit.cancelTransaction(any)).thenAnswer((_) async => false);
+    createMockAppstreamService(component: component);
+    final container = ProviderContainer();
+    container.listen(debModelProvider('testdeb'), (_, _) {});
+    await container.read(debModelProvider('testdeb').future);
+    final notifier = container.read(debModelProvider('testdeb').notifier);
+
+    final install = notifier.installDeb();
+    await settle();
+    await notifier.cancelTransaction();
+
+    expect(
+      container.read(debModelProvider('testdeb')).value!.activeTransactionId,
+      equals(42),
+    );
+    waitCompleter.complete();
+    await install;
+  });
 
   test('failed transaction reports error and clears transaction', () async {
     final packageKit = createMockPackageKitService(

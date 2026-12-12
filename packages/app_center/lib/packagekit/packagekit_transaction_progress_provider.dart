@@ -100,3 +100,15 @@ class PackageKitTransactionProgress extends _$PackageKitTransactionProgress {
     }
   }
 }
+
+/// Whether the given transaction can be cancelled now.
+@riverpod
+bool packageKitTransactionCancellable(Ref ref, int? transactionId) {
+  if (transactionId == null) return true;
+  final packageKit = getService<PackageKitService>();
+  final subscription = packageKit.mutationEvents
+      .where((m) => m.transactionId == transactionId)
+      .listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+  return packageKit.canCancel(transactionId);
+}

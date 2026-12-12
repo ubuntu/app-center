@@ -102,6 +102,7 @@ class PackageKitMutation {
     required this.packageIds,
     this.percentage,
     this.outcome,
+    this.cancellable = true,
   });
 
   final int transactionId;
@@ -110,6 +111,8 @@ class PackageKitMutation {
   // 0..100, or null while unknown.
   final int? percentage;
   final PackageKitMutationOutcome? outcome;
+  // False once PackageKit reports that cancelling is not safe.
+  final bool cancellable;
 
   bool get isTerminal => outcome != null;
 
@@ -119,12 +122,14 @@ class PackageKitMutation {
   PackageKitMutation _copyWith({
     int? percentage,
     PackageKitMutationOutcome? outcome,
+    bool? cancellable,
   }) => PackageKitMutation(
     transactionId: transactionId,
     kind: kind,
     packageIds: packageIds,
     percentage: percentage ?? this.percentage,
     outcome: outcome ?? this.outcome,
+    cancellable: cancellable ?? this.cancellable,
   );
 
   @override
@@ -137,7 +142,8 @@ class PackageKitMutation {
         packageIds,
       ) &&
       other.percentage == percentage &&
-      other.outcome == outcome;
+      other.outcome == outcome &&
+      other.cancellable == cancellable;
 
   @override
   int get hashCode => Object.hash(
@@ -146,12 +152,13 @@ class PackageKitMutation {
     Object.hashAll(packageIds),
     percentage,
     outcome,
+    cancellable,
   );
 
   @override
   String toString() =>
       'PackageKitMutation($transactionId, $kind, $packageIds, '
-      '$percentage, $outcome)';
+      '$percentage, $outcome, $cancellable)';
 }
 
 typedef _MutationSpec = ({
@@ -343,6 +350,13 @@ class PackageKitService {
     final progressSubscription = tracked == null
         ? null
         : transaction.propertiesChanged.listen((changed) {
+            /* Only trust a reported value: the property is also false before
+               the transaction runs, when cancelling is fine. */
+            if (changed.contains('AllowCancel')) {
+              publish(
+                (m) => m._copyWith(cancellable: transaction.allowCancel),
+              );
+            }
             if (!changed.contains('Percentage')) return;
             final percentage = transaction.percentage;
             // PackageKit reports 101 while progress is unknown.
@@ -473,9 +487,16 @@ class PackageKitService {
     await completer.future.whenComplete(subscription.cancel);
   }
 
-  Future<void> cancelTransaction(int id) async {
-    if (!_transactions.keys.contains(id)) return;
-    return _transactions[id]!.cancel();
+  /// Whether the transaction can be cancelled. The daemon doesn't enforce
+  /// this, and cancelling during installation leaves dpkg interrupted.
+  bool canCancel(int id) => _mutations[id]?.cancellable ?? true;
+
+  /// Requests the cancellation of a transaction. Returns false, without
+  /// requesting it, if the transaction can't be cancelled now.
+  Future<bool> cancelTransaction(int id) async {
+    if (!canCancel(id)) return false;
+    await _transactions[id]?.cancel();
+    return true;
   }
 
   /// Creates a transaction that installs the package given by `packageId` and

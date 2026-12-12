@@ -774,6 +774,44 @@ void main() {
     expect(packageKit.getTransaction(id), isNull);
   });
 
+  test('cancel is refused while PackageKit disallows it', () async {
+    final completer = Completer<void>();
+    final mockTransaction = createMockPackageKitTransaction(
+      start: completer.future,
+    );
+    final properties = StreamController<List<String>>.broadcast(sync: true);
+    addTearDown(properties.close);
+    when(
+      mockTransaction.propertiesChanged,
+    ).thenAnswer((_) => properties.stream);
+    final packageKit = PackageKitService(
+      dbus: createMockDbusClient(),
+      client: createMockPackageKitClient(transaction: mockTransaction),
+      fs: MemoryFileSystem.test(),
+    );
+    await packageKit.activateService();
+    final id = await packageKit.install(
+      const PackageKitPackageId(name: 'foo', version: '1.0'),
+    );
+
+    // The property reads false until the daemon reports a value.
+    when(mockTransaction.allowCancel).thenReturn(false);
+    expect(packageKit.canCancel(id), isTrue);
+
+    properties.add(['AllowCancel']);
+    expect(packageKit.canCancel(id), isFalse);
+    expect(await packageKit.cancelTransaction(id), isFalse);
+    verifyNever(mockTransaction.cancel());
+
+    when(mockTransaction.allowCancel).thenReturn(true);
+    properties.add(['AllowCancel']);
+    expect(await packageKit.cancelTransaction(id), isTrue);
+    verify(mockTransaction.cancel()).called(1);
+
+    completer.complete();
+    await packageKit.waitTransaction(id);
+  });
+
   test(
     'waitTransaction throws PackageKitTransactionCancelled when cancelled',
     () async {

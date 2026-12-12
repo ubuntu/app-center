@@ -127,6 +127,9 @@ class _DebActionButtons extends ConsumerWidget {
     final progress = ref.watch(
       packageKitTransactionProgressProvider(debModel.activeTransactionId),
     );
+    final cancellable = ref.watch(
+      packageKitTransactionCancellableProvider(debModel.activeTransactionId),
+    );
 
     final primaryAction = debModel.hasUpdate
         ? DebAction.update
@@ -147,7 +150,9 @@ class _DebActionButtons extends ConsumerWidget {
 
     if (debModel.activeTransactionId != null || debModel.isPreparing) {
       return ActiveChangeStatus(
-        onCancelPressed: DebAction.cancel.callback(ref, debModel),
+        onCancelPressed: cancellable
+            ? DebAction.cancel.callback(ref, debModel)
+            : null,
         progress: progress ?? 0.0,
       );
     }
