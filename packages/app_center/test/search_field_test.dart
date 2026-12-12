@@ -347,4 +347,51 @@ void main() {
       verifyNever(mockSelectedCallback(any));
     });
   });
+
+  group('error handling', () {
+    testWidgets('gracefully handles autocomplete error', (tester) async {
+      await tester.pumpApp(
+        (_) => ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            // A terminal error state, not an erroring stream: Stream.error
+            // trips Riverpod 3's default retry + pause-on-cancel and leaves
+            // the provider stuck in loading at teardown (StateError on
+            // dispose). The error state still exercises the optionsBuilder
+            // catch end to end through the real autoCompleteProvider.
+            snapSearchProvider(
+              const SnapSearchParameters(query: 'test'),
+            ).overrideWithValue(
+              AsyncValue.error(
+                Exception('Network error'),
+                StackTrace.empty,
+              ),
+            ),
+            appstreamSearchProvider.overrideWith(
+              (ref, query) => Stream.value([]),
+            ),
+          ],
+          child: SearchField(
+            onSearch: (_) {},
+            onSnapSelected: (_) {},
+            onDebSelected: (_) {},
+            searchFocus: FocusNode(),
+          ),
+        ),
+      );
+
+      final textField = find.byType(TextField);
+      await tester.enterText(textField, 'test');
+      await tester.pumpAndSettle();
+
+      // The failed autocomplete must not surface an exception to the
+      // framework, and no options view may appear.
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        find.text(tester.l10n.searchFieldSearchForLabel('test')),
+        findsNothing,
+      );
+    });
+  });
 }
