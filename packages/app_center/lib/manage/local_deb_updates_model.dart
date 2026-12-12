@@ -156,8 +156,8 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       ref.read(installedAppsProvider.notifier).addDebToList(updatedDeb);
     } on PackageKitTransactionCancelled {
       /* User cancelled (e.g. dismissed the polkit dialog) — not an error,
-         but propagate it so callers like [updateAll] can stop the batch
-         instead of triggering another authentication prompt. */
+         but propagate it so callers can tell it apart from a completed
+         update. */
       log.info('Update transaction cancelled: $transactionId for $debId');
       rethrow;
     } on Exception catch (e) {
@@ -186,8 +186,26 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       }
       return;
     }
-    await _packageKit.cancelTransaction(deb!.activeTransactionId!);
-    _updateTransactionId([debId], null);
+    final cancelled = await _cancel(deb!.activeTransactionId!);
+    // A batch keeps running for a while after being cancelled, so its rows stay
+    // busy until [updateAll] clears them.
+    if (cancelled &&
+        !ref.read(currentlyUpdatingAllDebsProvider).contains(debId)) {
+      _updateTransactionId([debId], null);
+    }
+  }
+
+  /// Requests the cancellation of a transaction. PackageKit rejects it once the
+  /// transaction can no longer be cancelled, e.g. it is already cancelling,
+  /// which is not worth an error dialog.
+  Future<bool> _cancel(int transactionId) async {
+    try {
+      await _packageKit.cancelTransaction(transactionId);
+      return true;
+    } on Exception catch (e) {
+      log.warning('Failed to cancel transaction $transactionId: $e');
+      return false;
+    }
   }
 
   /// Updates all debs with pending updates in a single PackageKit transaction,
@@ -227,7 +245,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
         packageIds,
         onlyTrusted: onlyTrusted,
       );
-      if (_batchCancelled) await _packageKit.cancelTransaction(transactionId);
+      if (_batchCancelled) await _cancel(transactionId);
       log.info('Update transaction started: $transactionId for $debIds');
       _updateTransactionId(debIds, transactionId);
       for (final debId in debIds) {
@@ -299,15 +317,10 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
           .map((d) => d.activeTransactionId)
           .nonNulls,
     };
+    // [updateAll] clears the batch once its transaction ends.
     for (final transactionId in transactionIds) {
-      try {
-        await _packageKit.cancelTransaction(transactionId);
-      } on Exception catch (e) {
-        log.warning('Failed to cancel transaction $transactionId: $e');
-      }
+      await _cancel(transactionId);
     }
-
-    ref.read(currentlyUpdatingAllDebsProvider.notifier).state = [];
   }
 
   /// Updates the active transaction for a deb in the current state,

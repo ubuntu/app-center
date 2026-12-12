@@ -1146,6 +1146,97 @@ void main() {
       ).called(1);
     });
 
+    test('cancelling a second batch row does not report an error', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final transaction = Completer<void>();
+      when(
+        mockPackageKit.waitTransaction(any),
+      ).thenAnswer((_) => transaction.future);
+
+      // ignore: close_sinks
+      final errorStream = registerMockErrorStreamControllerService();
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith(
+            (ref) async => [
+              defaultDebWithUpdate,
+              createLocalDebInfo(
+                id: 'krita',
+                packageName: 'krita',
+                updatePackageId: const PackageKitPackageId(
+                  name: 'krita',
+                  version: '2.0',
+                ),
+              ),
+            ],
+          ),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final batch = model.updateAll();
+      await settle();
+      await model.cancelTransaction(defaultDebWithUpdate.id);
+
+      // PackageKit rejects a second cancel of the same transaction.
+      when(
+        mockPackageKit.cancelTransaction(any),
+      ).thenAnswer((_) async => throw Exception('CannotCancel'));
+      await model.cancelTransaction('krita');
+
+      // The rows stay busy until the batch actually ends.
+      expect(
+        container
+            .read(localDebUpdatesModelProvider)
+            .value!
+            .map((d) => d.activeTransactionId),
+        everyElement(isNotNull),
+      );
+      verifyNever(errorStream.add(any));
+
+      transaction.completeError(
+        PackageKitTransactionCancelled('Transaction 0 was cancelled'),
+      );
+      await batch;
+    });
+
+    test('cancelAll keeps the batch marked until it ends', () async {
+      registerMockSnapdService(installedSnaps: []);
+
+      final mockPackageKit = createMockPackageKitService();
+      final transaction = Completer<void>();
+      when(
+        mockPackageKit.waitTransaction(any),
+      ).thenAnswer((_) => transaction.future);
+
+      final container = createContainer(
+        overrides: [
+          localDebsProvider.overrideWith((ref) async => [defaultDebWithUpdate]),
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+        ],
+      );
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+
+      final batch = model.updateAll();
+      await settle();
+      await model.cancelAll();
+
+      expect(container.read(currentlyUpdatingAllDebsProvider), isNotEmpty);
+
+      transaction.completeError(
+        PackageKitTransactionCancelled('Transaction 0 was cancelled'),
+      );
+      await batch;
+
+      expect(container.read(currentlyUpdatingAllDebsProvider), isEmpty);
+    });
+
     test(
       'cancelAll cancels the batch while updateAllPackages is pending',
       () async {
