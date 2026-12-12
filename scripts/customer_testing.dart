@@ -12,6 +12,8 @@ const _appPackage = 'packages/app_center';
 const _melosConfigName = 'melos.yaml';
 const _manifestPath = 'customer_tests.json';
 const _evidenceDirectoryVariable = 'REGISTRY_EVIDENCE_DIR';
+// Identifies the shared Flutter invocation in logs and evidence filenames.
+const _testRunLabel = 'flutter-test';
 final _dart = Platform.resolvedExecutable;
 const _allowedArgs = ['prepare', 'test'];
 
@@ -77,26 +79,28 @@ Future<bool> _prepare(Directory root) async {
 
 /// Runs the selected customer tests and reports any failures.
 Future<bool> _test(Directory root) async {
-  final codegenOk = await _withMelos(root, _runCodegen);
-  if (!codegenOk) {
-    return false;
-  }
-
   final selectedCases = _TestManifest.load(root, _manifestPath).cases;
 
   final appCenterPkg = Directory('${root.path}/$_appPackage');
+  final captured = await _runSelectedCases(selectedCases, appCenterPkg);
   final failures = <String>[];
-  // Flutter test processes in the same package share build and asset files.
   for (final selected in selectedCases) {
     final fileName = selected.file.split('/').last;
-    // Labels name evidence files, which artifact uploads restrict (no `:`).
+    // Labels name the per-case log lines, which artifact uploads restrict.
     final testName =
         selected.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._]+'), '-');
     final label = '$fileName--$testName';
-    final outcome = await _runSelectedCase(label, selected, appCenterPkg);
+    final outcome = _reportSelectedCase(label, selected, captured);
     if (outcome case _CaseFailed(:final reason)) {
       failures.add('${selected.file}: ${selected.name} ($reason)');
     }
+  }
+
+  final hasEvidenceDir =
+      (Platform.environment[_evidenceDirectoryVariable] ?? '').isNotEmpty;
+  if (failures.isNotEmpty && !hasEvidenceDir) {
+    _writeRawStream(_testRunLabel, 'stdout', captured.stdout);
+    _writeRawStream(_testRunLabel, 'stderr', captured.stderr);
   }
 
   print(
@@ -245,40 +249,63 @@ final class _CaseFailed extends _CaseOutcome {
   final String reason;
 }
 
-/// Runs a single customer test case.
-Future<_CaseOutcome> _runSelectedCase(
-  String label,
-  _TestCase selected,
+/// Captured process exit status and output streams.
+class _CapturedOutput {
+  const _CapturedOutput({
+    required this.exit,
+    required this.stdout,
+    required this.stderr,
+  });
+
+  final int exit;
+  final String stdout;
+  final String stderr;
+}
+
+/// Runs the selected customer test cases in one `flutter test` process.
+Future<_CapturedOutput> _runSelectedCases(
+  List<_TestCase> selectedCases,
   Directory appDirectory,
 ) async {
-  final testFilePath = selected.file;
+  final names = selectedCases.map((selected) => RegExp.escape(selected.name));
+  final files = selectedCases.map((selected) => selected.file).toSet();
   final arguments = <String>[
     'test',
     '--no-pub',
     '--machine',
     '--name',
-    '^${RegExp.escape(selected.name)}\$',
-    testFilePath,
+    '^(?:${names.join('|')})\$',
+    ...files,
   ];
   final argv = <String>['flutter', ...arguments];
-  _logPhaseStart(label, appDirectory, argv);
+  _logPhaseStart(_testRunLabel, appDirectory, argv);
   final stopwatch = Stopwatch()..start();
   final captured = await _runCaptured('flutter', arguments, appDirectory);
   stopwatch.stop();
 
-  final machine = _interpretMachineOutput(captured.stdout, selected.name);
+  _writeEvidence('cases/$_testRunLabel.stdout.log', captured.stdout);
+  _writeEvidence('cases/$_testRunLabel.stderr.log', captured.stderr);
+  _logPhaseEnd(
+    _testRunLabel,
+    appDirectory,
+    argv,
+    exit: captured.exit,
+    stopwatch: stopwatch,
+    note: 'cases=${selectedCases.length}',
+  );
+  return captured;
+}
+
+/// Reports one selected case from the shared test output.
+_CaseOutcome _reportSelectedCase(
+  String label,
+  _TestCase selected,
+  _CapturedOutput captured,
+) {
+  final machine = _interpretMachineOutput(captured.stdout, selected);
   final outcome = _inferCaseOutcome(captured.exit, machine);
   final reason = outcome.reason;
   final passed = outcome is _CasePassed;
-
-  _writeEvidence('cases/$label.stdout.log', captured.stdout);
-  _writeEvidence('cases/$label.stderr.log', captured.stderr);
-  final hasEvidenceDir =
-      (Platform.environment[_evidenceDirectoryVariable] ?? '').isNotEmpty;
-  if (!passed && !hasEvidenceDir) {
-    _writeRawStream(label, 'stdout', captured.stdout);
-    _writeRawStream(label, 'stderr', captured.stderr);
-  }
 
   print(
     '[customer-testing] case=$label name=${jsonEncode(selected.name)} '
@@ -287,16 +314,6 @@ Future<_CaseOutcome> _runSelectedCase(
     'events=${machine.eventCount} testDone=${machine.matchingDone} '
     'skipped=${machine.skippedDone} result=${machine.results} '
     'malformed=${machine.malformed}',
-  );
-  _logPhaseEnd(
-    label,
-    appDirectory,
-    argv,
-    exit: passed ? 0 : 1,
-    stopwatch: stopwatch,
-    note: 'passed=$passed testDone=${machine.matchingDone} '
-        'skipped=${machine.skippedDone} result=${machine.results} '
-        'malformed=${machine.malformed} reason=$reason',
   );
   if (!passed) {
     stderr.writeln(
@@ -313,7 +330,7 @@ void _writeRawStream(String label, String stream, String content) {
   stderr.writeln('[customer-testing] case=$label raw-machine-$stream-end');
 }
 
-Future<({int exit, String stdout, String stderr})> _runCaptured(
+Future<_CapturedOutput> _runCaptured(
   String executable,
   List<String> arguments,
   Directory workingDirectory,
@@ -329,9 +346,9 @@ Future<({int exit, String stdout, String stderr})> _runCaptured(
     final exit = await process.exitCode;
     final stdout = await stdoutFuture;
     final stderr = await stderrFuture;
-    return (exit: exit, stdout: stdout, stderr: stderr);
+    return _CapturedOutput(exit: exit, stdout: stdout, stderr: stderr);
   } on ProcessException catch (error) {
-    return (exit: 127, stdout: '', stderr: '${error.message}\n');
+    return _CapturedOutput(exit: 127, stdout: '', stderr: '${error.message}\n');
   }
 }
 
@@ -345,7 +362,8 @@ typedef _MachineOutput = ({
 
 /// Checks Flutter's machine-readable test output (NDJSON) for a single non-skipped pass.
 /// See: https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md
-_MachineOutput _interpretMachineOutput(String stdoutText, String expectedName) {
+_MachineOutput _interpretMachineOutput(String stdoutText, _TestCase expected) {
+  final suitePaths = <int, String>{};
   final matchingIds = <int>{};
   var eventCount = 0;
   var matchingDone = 0;
@@ -375,14 +393,26 @@ _MachineOutput _interpretMachineOutput(String stdoutText, String expectedName) {
     eventCount++;
     switch (event) {
       case {
+          'type': 'suite',
+          'suite': {'id': final int id, 'path': final String path},
+        }:
+        suitePaths[id] = path;
+      case {
           'type': 'testStart',
-          'test': {'id': final int id, 'name': final String name} &&
+          'test': {
+                'id': final int id,
+                'name': final String name,
+                'suiteID': final int suiteId,
+              } &&
               final Map<String, Object?> test,
         }:
         final metadata = test['metadata'];
         final hidden =
             metadata is Map<String, Object?> && metadata['hidden'] == true;
-        if (!hidden && name == expectedName) {
+        // `--name` applies to every file, so match the file as well.
+        final inFile =
+            suitePaths[suiteId]?.endsWith('/${expected.file}') ?? false;
+        if (!hidden && inFile && name == expected.name) {
           matchingIds.add(id);
         }
       case {'type': 'testDone', 'testID': final int testId}:
