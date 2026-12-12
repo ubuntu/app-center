@@ -277,10 +277,13 @@ class _DriverDeviceActions extends ConsumerWidget {
       final progress = ref.watch(
         packageKitTransactionProgressProvider(state.activeTransactionId),
       );
+      final cancellable = ref.watch(
+        packageKitTransactionCancellableProvider(state.activeTransactionId),
+      );
       return ActiveChangeStatus(
         actionLabel: _busyLabelFor(l10n, state),
         progress: progress ?? 0,
-        onCancelPressed: model.cancel,
+        onCancelPressed: cancellable ? model.cancel : null,
       );
     }
 

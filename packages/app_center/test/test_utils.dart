@@ -573,7 +573,8 @@ MockPackageKitService createMockPackageKitService({
   when(packageKit.requiresRestartFor(any)).thenReturn(false);
   when(packageKit.getTransaction(any)).thenReturn(null);
   when(packageKit.lastErrorFor(any)).thenReturn(lastError);
-  when(packageKit.cancelTransaction(any)).thenAnswer((_) async {});
+  when(packageKit.canCancel(any)).thenReturn(true);
+  when(packageKit.cancelTransaction(any)).thenAnswer((_) async => true);
   when(
     packageKit.waitTransaction(any),
   ).thenAnswer((_) async => waitTransaction);

@@ -162,7 +162,8 @@ class DebModel extends _$DebModel {
       return;
     }
     if (state.value?.activeTransactionId == null) return;
-    await packageKit.cancelTransaction(state.value!.activeTransactionId!);
+    final transactionId = state.value!.activeTransactionId!;
+    if (!await packageKit.cancelTransaction(transactionId)) return;
     state = AsyncValue.data(
       state.value!.copyWith(
         activeTransactionId: null,
