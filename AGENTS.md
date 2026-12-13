@@ -4,16 +4,22 @@ Ubuntu App Center — Flutter desktop app for managing snaps and debs on Ubuntu.
 
 # Setup
 
+Run every command in this file from the repository root. In a new clone or worktree:
+
 ```bash
-fvm install                    # Flutter version pinned in .fvmrc
+fvm install                    # Flutter pinned in .fvmrc; creates the .fvm/flutter_sdk link Melos needs
 dart pub global activate melos
 melos bootstrap                # Install deps + link local packages
+melos generate                 # Generate freezed/riverpod/mockito/json code
+melos gen-l10n                 # Generate l10n from ARB files
 ```
 
 # Commands
 
+Melos runs every script with the Flutter SDK pinned in `.fvmrc`. Outside Melos, use `fvm flutter` and `fvm dart`.
+
 ```bash
-fvm flutter run                # Dev mode
+melos run start                # Dev mode
 melos build                    # Release build
 melos generate                 # Regenerate freezed/riverpod/mockito/json code
 melos gen-l10n                 # Regenerate l10n from ARB files
@@ -21,7 +27,7 @@ melos test                     # All unit tests
 melos coverage                 # Tests + lcov
 melos integration_test         # Integration tests (needs xvfb, polkitd)
 melos analyze --fatal-infos    # Lint (CI fails on infos)
-melos format:exclude           # Format non-generated Dart files
+melos format:exclude           # Format non-generated Dart files in place
 melos protoc                   # Regenerate gRPC protobuf code
 melos customer:test            # Run the selected customer tests
 melos run run-flutter-registry-test  # Reproduce the registry flow on Flutter main
@@ -33,9 +39,15 @@ melos run run-flutter-registry-test  # Reproduce the registry flow on Flutter ma
 - @packages/app_center_ratings_client — Generated gRPC client for ratings.ubuntu.com
 - @packagekit-session-installer — Meson-based C daemon (D-Bus PackageKit session)
 
+Before working in the app, read @packages/app_center/AGENTS.md: it covers running single tests and the package layout.
+
 # Generated Files
 
-`.freezed.dart`, `.g.dart`, `.mocks.dart`, `.pb*.dart` are committed but ignored by `.agentignore`. Run `melos generate` after changing models, providers, or `@GenerateNiceMocks` annotations.
+- `melos generate` → `.freezed.dart`, `.g.dart`, `.mocks.dart`. Rerun after changing models, providers, or `@GenerateNiceMocks` annotations.
+- `melos gen-l10n` → `packages/app_center/lib/src/l10n/app_localizations*.g.dart`. Rerun after editing ARB files.
+- `melos protoc` → `.pb*.dart` gRPC code. These are the only generated files that are committed.
+
+Files from `melos generate` and `melos gen-l10n` are not committed (`.gitignore`) and are hidden from agents (`.agentignore`). Analysis and tests fail until both commands have run.
 
 # L10n
 
@@ -64,7 +76,7 @@ In the snap, these are set to `ratings.ubuntu.com:443` with TLS on. See @snap/sn
 
 # Linting
 
-Uses `ubuntu_lints` — do not add a custom `analysis_options.yaml`.
+Lint rules come from `ubuntu_lints`. Each package's `analysis_options.yaml` only includes `ubuntu_lints` and lists analyzer excludes; propose rule changes in `ubuntu_lints`.
 
 # Contribution Checklist
 

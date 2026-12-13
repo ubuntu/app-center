@@ -76,7 +76,7 @@ class _DebView extends ConsumerWidget {
         spacing: kSpacing,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (debModel.activeTransactionId != null)
+          if (debModel.activeTransactionId != null || debModel.isPreparing)
             _DebActionButtons(debModel: debModel)
           else ...[
             if (!debModel.isInstalled || debModel.hasUpdate)
@@ -145,7 +145,7 @@ class _DebActionButtons extends ConsumerWidget {
             child: Text(primaryAction.label(l10n)),
           );
 
-    if (debModel.activeTransactionId != null) {
+    if (debModel.activeTransactionId != null || debModel.isPreparing) {
       return ActiveChangeStatus(
         onCancelPressed: DebAction.cancel.callback(ref, debModel),
         progress: progress ?? 0.0,
@@ -181,6 +181,7 @@ class _DebUninstallButton extends ConsumerWidget {
     return OutlinedButton(
       onPressed:
           debModel.activeTransactionId == null &&
+              !debModel.isPreparing &&
               !ref.watch(uninstallCheckProvider)
           ? () => unawaited(_remove(context, ref))
           : null,

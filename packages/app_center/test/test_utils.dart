@@ -345,7 +345,10 @@ MockPackageKitTransaction createMockPackageKitTransaction({
     transaction.resolve(any),
   ).thenAnswer((_) async => unawaited(emitEvents()));
   when(
-    transaction.installFiles(any),
+    transaction.installFiles(
+      any,
+      transactionFlags: anyNamed('transactionFlags'),
+    ),
   ).thenAnswer((_) async => unawaited(emitEvents()));
   when(
     transaction.getDetailsLocal(any),
@@ -357,7 +360,13 @@ MockPackageKitTransaction createMockPackageKitTransaction({
     transaction.getDetails(any),
   ).thenAnswer((_) async => unawaited(emitEvents()));
   when(
-    transaction.updatePackages(any),
+    transaction.getFiles(any),
+  ).thenAnswer((_) async => unawaited(emitEvents()));
+  when(
+    transaction.updatePackages(
+      any,
+      transactionFlags: anyNamed('transactionFlags'),
+    ),
   ).thenAnswer((_) async => unawaited(emitEvents()));
   when(
     transaction.getPackages(filter: anyNamed('filter')),
@@ -471,6 +480,7 @@ MockPackageKitService createMockPackageKitService({
   List<PackageKitPackageEvent>? installedPackages,
   List<PackageKitPackageEvent>? simulatedInstall,
   List<PackageKitPackageEvent>? simulatedRemove,
+  Map<String, List<String>>? packageFiles,
   PackageKitServiceError? lastError,
   bool available = true,
 }) {
@@ -513,7 +523,19 @@ MockPackageKitService createMockPackageKitService({
     };
   });
   when(packageKit.getDetailsLocal(any)).thenAnswer((_) async => packageDetails);
-  when(packageKit.install(any)).thenAnswer((_) async => transactionId);
+  when(packageKit.getFiles(any)).thenAnswer((invocation) async {
+    final packageIds =
+        invocation.positionalArguments.first as Iterable<PackageKitPackageId>;
+    return {
+      for (final id in packageIds)
+        if (packageFiles?.containsKey(id.name) ?? false)
+          id.name: packageFiles![id.name]!,
+    };
+  });
+  when(packageKit.isTrusted(any)).thenAnswer((_) async => true);
+  when(
+    packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
+  ).thenAnswer((_) async => transactionId);
   when(packageKit.installAll(any)).thenAnswer((_) async => transactionId);
   when(packageKit.simulateInstall(any)).thenAnswer(
     (_) async => simulatedInstall ?? [],
@@ -525,7 +547,9 @@ MockPackageKitService createMockPackageKitService({
   when(
     packageKit.getUpdateDetails(any),
   ).thenAnswer((_) async => packageUpdates);
-  when(packageKit.update(any)).thenAnswer((_) async => transactionId);
+  when(
+    packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')),
+  ).thenAnswer((_) async => transactionId);
   when(
     packageKit.updateAllPackages(any),
   ).thenAnswer((_) async => transactionId);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:app_center/manage/app_providers.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/snapd/currently_installing_model.dart';
@@ -169,16 +170,30 @@ class SnapModel extends _$SnapModel {
           SnapConfinement.classic,
     );
     _updateChangeId(changeId);
-    return _listenUntilDone(changeId, ref).then((completedSuccessfully) {
-      if (removeFromList && completedSuccessfully) {
+    return _listenUntilDone(changeId, ref).then((completedSuccessfully) async {
+      if (!completedSuccessfully) return false;
+      if (!removeFromList) {
+        // Its revision changed, so what was remembered about it is stale.
+        _forgetRefreshed();
+      } else {
         ref
             .read(snapUpdatesModelProvider.notifier)
             .removeFromList(snapData.name);
-        ref
-            .read(filteredLocalSnapsProvider.notifier)
-            .addToList(snapData.localSnap!);
+        // The update worked, so a failure to read the new snapshot must not
+        // report it as failed or leave the lists stale.
+        var freshSnap = snapData.localSnap;
+        try {
+          freshSnap = await _snapd.getSnap(snapData.name);
+        } on SnapdException {
+          // Keep the pre-update snapshot; the lists still get patched.
+        }
+        if (freshSnap != null) {
+          ref.read(installedAppsProvider.notifier).addSnapToList(freshSnap);
+        } else {
+          _forgetRefreshed();
+        }
       }
-      return completedSuccessfully;
+      return true;
     });
   }
 
@@ -190,6 +205,14 @@ class SnapModel extends _$SnapModel {
     await _listenUntilDone(changeId, ref);
     ref.read(snapUpdatesModelProvider.notifier).removeFromList(snapName);
     ref.read(filteredLocalSnapsProvider.notifier).removeFromList(snapName);
+  }
+
+  /// Drops what Manage remembers about an earlier update of this snap, once
+  /// its revision has changed again.
+  void _forgetRefreshed() {
+    final refreshed = ref.read(refreshedSnapsProvider.notifier);
+    if (!refreshed.state.containsKey(snapName)) return;
+    refreshed.state = {...refreshed.state}..remove(snapName);
   }
 
   Future<void> revert() async {
@@ -208,6 +231,9 @@ class SnapModel extends _$SnapModel {
       _updateChangeId(changeId);
       await _listenUntilDone(changeId, ref);
 
+      // The installed list still holds the version before the revert.
+      _forgetRefreshed();
+      ref.invalidate(localSnapsProvider);
       // After successful revert, force refresh to update version and revert availability
       ref.invalidateSelf();
     } on SnapdException catch (e) {

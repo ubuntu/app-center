@@ -513,5 +513,46 @@
     "appDetailsPackageSourceLabel": "来源",
     "appDetailsVerifiedPublisherSemanticLabel": "已验证的发布者",
     "appDetailsVerifiedPublisherTooltip": "已验证的发布者：经 Canonical 验证的可信组织，发布来源可靠且维护良好的 Snap 软件包。",
-    "appDetailsPackageSourceSnapStore": "Snap 商店"
+    "appDetailsPackageSourceSnapStore": "Snap 商店",
+    "addonsPageLabel": "插件",
+    "addonsPageAdditionalDriversTitle": "附加驱动程序",
+    "addonsPageAdditionalDriversDescription": "加强对图形卡和其他硬件的支持",
+    "addonsPageMediaSupportTitle": "媒体支持",
+    "addonsPageMediaSupportDescription": "安装附加软件以支持更多媒体格式",
+    "addonsPageFirmwareTitle": "固件",
+    "addonsPageFirmwareDescription": "更新硬件以提升性能和安全",
+    "mediaSupportPageDescription": "Ubuntu 已经附带了一些开源解码器。你可能需要安装额外软件以播放和编辑某些音乐和视频格式。",
+    "mediaSupportPageAdditionalMediaTitle": "附加媒体支持",
+    "mediaSupportPageInstallButton": "安装",
+    "driversPageDescription": "专有驱动程序包含 Ubuntu 开发者无法审查或改进的私有代码。安全和其他更新都取决于该驱动程序供应商。",
+    "driversPageSectionUpdateAvailable": "有可用更新",
+    "driversPageSectionAvailable": "可用",
+    "driversPageSectionInstalled": "已安装",
+    "driversPageSectionUnsupported": "无可用驱动程序",
+    "driversPageNoPackagesMessage": "没有软件包为此设备提供驱动程序",
+    "driversPageDeviceClassGraphics": "图形",
+    "driversPageDeviceClassNetwork": "网络",
+    "driversPageDeviceClassCamera": "相机",
+    "driversPageDeviceClassUsb": "USB",
+    "driversPageDeviceClassStorage": "存储",
+    "driversPageDeviceClassAudio": "音频",
+    "driversPageDeviceClassOther": "其他",
+    "driversPageBranchLts": "长期支持",
+    "driversPageBranchNewFeature": "新功能",
+    "driversPageVersionLabel": "版本 {version}",
+    "@driversPageVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageRestartRequiredTitle": "需要重新启动",
+    "driversPageRestartRequiredMessage": "请重新启动计算机以应用驱动程序更改。",
+    "driversPageErrorLabel": "错误",
+    "driversPageRetryLabel": "重试",
+    "driversPageNoDriversFoundMessage": "正使用内置驱动程序。未找到其他驱动程序。",
+    "driversPageUnavailableTitle": "驱动程序管理不可用",
+    "driversPageUnsupportedMessage": "驱动程序管理服务不可用。请确保 snapd 最新，并已安装 ubuntu-drivers-common。",
+    "driversPageSwitchBranchTitle": "切换分支"
 }

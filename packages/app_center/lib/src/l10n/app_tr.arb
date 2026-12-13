@@ -565,5 +565,52 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "driversPageUnavailableTitle": "Sürücü yönetimi kullanılamıyor",
+    "mediaSupportPageAdditionalMediaTitle": "Ek medya desteği",
+    "driversPageSectionUpdateAvailable": "Güncelleme mevcut",
+    "driversPageSectionAvailable": "Kullanılabilir",
+    "driversPageSectionInstalled": "Kurulu",
+    "driversPageSectionUnsupported": "Kullanılabilir sürücü yok",
+    "driversPageDeviceClassGraphics": "Grafik",
+    "driversPageDeviceClassNetwork": "Ağ",
+    "driversPageDeviceClassCamera": "Kamera",
+    "driversPageDeviceClassUsb": "USB",
+    "driversPageDeviceClassStorage": "Depolama",
+    "driversPageDeviceClassAudio": "Ses",
+    "driversPageDeviceClassOther": "Diğer",
+    "driversPageBranchLts": "Uzun süreli destek",
+    "driversPageBranchNewFeature": "Yeni özellikler",
+    "driversPageBranchProduction": "Üretim",
+    "driversPageVersionLabel": "Sürüm {version}",
+    "@driversPageVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageRestartRequiredTitle": "Yeniden başlatma gerekli",
+    "driversPageRestartRequiredMessage": "Sürücü değişikliklerinin uygulanmasını tamamlamak için bilgisayarınızı yeniden başlatın.",
+    "driversPageErrorLabel": "Hata",
+    "driversPageRetryLabel": "Yeniden dene",
+    "driversPageNoDriversFoundMessage": "Yerleşik sürücüler kullanılıyor. Ek sürücü bulunamadı.",
+    "driversPageSwitchBranchLabel": "Dal değiştir",
+    "driversPageSwitchBranchTitle": "Dal değiştir",
+    "driversPageSwitchBranchNewFeatureDescription": "Önizleme, daha az kararlı",
+    "driversPageSwitchBranchRecommendedLabel": "{branch} (önerilen)",
+    "@driversPageSwitchBranchRecommendedLabel": {
+        "placeholders": {
+            "branch": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageSwitchBranchLessStableWarningTitle": "Bu dal daha az kararlı",
+    "driversPageSwitchBranchLessStableWarningMessage": "Bu aygıtla ilgili sorunları önlemek için geçerli dalda kalın.",
+    "driversPageSwitchLabel": "Değiştir",
+    "driversPageSwitchingBranchLabel": "Dal değiştiriliyor",
+    "driversPageUninstallTitle": "Sürücüyü kaldır",
+    "appDetailsVerifiedPublisherTooltip": "Doğrulanmış yayıncı: orijinal ve bakımı iyi yapılan snap paketleri yayınlaması için Canonical tarafından doğrulanmış, güvenilir bir kuruluş.",
+    "appDetailsStarredPublisherTooltip": "Yıldızlı yayıncı: yüksek kaliteli snap paketleri yayınladığı için Canonical tarafından tanınan güvenilir bir topluluk üyesi."
 }

@@ -439,7 +439,7 @@ void main() {
         await execute(container, OperationKind.install),
         OperationOutcome.success,
       );
-      verify(packageKit.install(_installedId)).called(1);
+      verify(packageKit.install(_installedId, onlyTrusted: true)).called(1);
     });
 
     test('updates to the exact candidate', () async {
@@ -455,7 +455,7 @@ void main() {
         ),
         OperationOutcome.success,
       );
-      verify(packageKit.update(_updateId)).called(1);
+      verify(packageKit.update(_updateId, onlyTrusted: true)).called(1);
     });
 
     test('refuses a stale update candidate', () async {
@@ -467,7 +467,7 @@ void main() {
         await execute(container, OperationKind.update, candidateId: 'old'),
         OperationOutcome.failed,
       );
-      verifyNever(packageKit.update(any));
+      verifyNever(packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')));
     });
 
     test('refuses to remove a compulsory package', () async {

@@ -7,7 +7,7 @@ cd packages/app_center
 fvm flutter test test/snap_page_test.dart
 ```
 
-After modifying test mocks or model classes, regenerate first: `melos generate`
+After modifying test mocks or model classes, regenerate first: `melos generate`. After editing ARB files, run `melos gen-l10n`.
 
 ## Entry Point
 
