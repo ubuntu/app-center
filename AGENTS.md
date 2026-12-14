@@ -29,7 +29,7 @@ melos integration_test         # Integration tests (needs xvfb, polkitd)
 melos analyze --fatal-infos    # Lint (CI fails on infos)
 melos format:exclude           # Format non-generated Dart files in place
 melos protoc                   # Regenerate gRPC protobuf code
-melos customer:test            # Run the selected customer tests
+melos customer:test            # Run the selected customer tests after generate and gen-l10n
 melos run run-flutter-registry-test  # Reproduce the registry flow on Flutter main
 ```
 
