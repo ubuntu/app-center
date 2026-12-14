@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Проверенный издатель: надёжная организация, подтверждённая компанией Canonical для публикации подлинных и хорошо поддерживаемых пакетов Snap.",
     "appDetailsStarredPublisherTooltip": "Издатель со звёздочкой: участник сообщества, пользующийся доверием и признанный компанией Canonical за публикацию качественных пакетов Snap.",
     "appDetailsPackageNameLabel": "Название пакета",
-    "appDetailsPackageDetailsLabel": "Сведения о пакете"
+    "appDetailsPackageDetailsLabel": "Сведения о пакете",
+    "appDetailsUninstallChooseMessage": "Приложение {appName} установлено в двух форматах: Deb и Snap. Какую версию хотите удалить?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Обе",
+    "appDetailsUninstallBothDescription": "Полностью удалить приложение {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Версия {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Версия {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Данные приложений не синхронизируются между разными форматами пакетов."
 }
