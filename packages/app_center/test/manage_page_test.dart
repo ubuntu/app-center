@@ -231,6 +231,7 @@ void main() {
     expect(find.text('latest/stable'), findsOneWidget);
     expect(find.text('1.0'), findsOneWidget);
     expect(find.text(updatedLabel), findsOneWidget);
+    expect(findMaterialTooltip(updatedLabel), findsOneWidget);
 
     semantics.dispose();
   });

@@ -47,6 +47,9 @@ class ManageAppTile extends ConsumerWidget {
     final dateTimeSinceUpdate = app.installDate != null && !showOnlyUpdate
         ? DateTime.now().difference(app.installDate!)
         : null;
+    final updatedLabel = dateTimeSinceUpdate == null
+        ? null
+        : dateTimeSinceUpdate.managePageUpdateSinceDateTimeAgo(l10n);
     const radius = Radius.circular(8);
     // Hide size for debs in the updates section
     final shouldShowSize =
@@ -62,8 +65,7 @@ class ManageAppTile extends ConsumerWidget {
     final tileSemanticLabel = [
       app.name,
       sourceSemanticLabel(l10n, app),
-      if (dateTimeSinceUpdate != null)
-        dateTimeSinceUpdate.managePageUpdateSinceDateTimeAgo(l10n),
+      if (updatedLabel != null) updatedLabel,
       if (sizeText != null) l10n.managePageInstalledSizeSemanticLabel(sizeText),
       if (canShowDetails) l10n.managePageShowDetailsLabel,
     ].join(', ');
@@ -157,15 +159,16 @@ class ManageAppTile extends ConsumerWidget {
                 ResponsiveLayoutType.small) ...[
               Expanded(
                 flex: 2,
-                child: dateTimeSinceUpdate != null
+                child: updatedLabel != null
                     ? ExcludeSemantics(
-                        child: Text(
-                          dateTimeSinceUpdate.managePageUpdateSinceDateTimeAgo(
-                            l10n,
+                        child: Tooltip(
+                          message: updatedLabel,
+                          child: Text(
+                            updatedLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.start,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.start,
                         ),
                       )
                     : const SizedBox(),
@@ -198,13 +201,15 @@ class ManageAppTile extends ConsumerWidget {
                 children: [
                   Expanded(
                     flex: 2,
-                    child: dateTimeSinceUpdate != null
+                    child: updatedLabel != null
                         ? ExcludeSemantics(
-                            child: Text(
-                              dateTimeSinceUpdate
-                                  .managePageUpdateSinceDateTimeAgo(l10n),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Tooltip(
+                              message: updatedLabel,
+                              child: Text(
+                                updatedLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                         : const SizedBox(),
