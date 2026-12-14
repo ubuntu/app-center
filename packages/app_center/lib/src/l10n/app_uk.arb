@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Підтверджений видавець: надійна організація, визнана Canonical видавцем справжніх та належним чином підтримуваних пакетів snap.",
     "appDetailsStarredPublisherTooltip": "Видавець із позначкою «зірочка»: довірений учасник спільноти, визнаний Canonical за публікацію високоякісних пакунків snap.",
     "appDetailsPackageNameLabel": "Назва пакета",
-    "appDetailsPackageDetailsLabel": "Подробиці пакунка"
+    "appDetailsPackageDetailsLabel": "Подробиці пакунка",
+    "appDetailsUninstallChooseMessage": "{appName} встановлено як у форматі Deb, так і у форматі Snap. Який із них ви хочете видалити?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Обидва",
+    "appDetailsUninstallBothDescription": "Повністю видаляє {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Версія {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Версія {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Дані додатків не передаються між різними форматами пакетів."
 }
