@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Overený vydavateľ: dôveryhodná organizácia overená spoločnosťou Canonical, ktorá zverejňuje originálne a dobre udržiavané snapy.",
     "appDetailsStarredPublisherTooltip": "Obľúbený vydavateľ: dôveryhodný člen komunity uznávaný spoločnosťou Canonical za zverejňovanie vysokokvalitných snapov.",
     "appDetailsPackageNameLabel": "Názov balíka",
-    "appDetailsPackageDetailsLabel": "Podrobnosti o balíku"
+    "appDetailsPackageDetailsLabel": "Podrobnosti o balíku",
+    "appDetailsUninstallChooseMessage": "Aplikácia {appName} je nainštalovaná ako balík Deb aj Snap. Ktorý z nich chcete odinštalovať?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Oba",
+    "appDetailsUninstallBothDescription": "Úplne odstráni aplikáciu {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Verzia {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Verzia {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Údaje aplikácie sa medzi formátmi balíkov nezdieľajú."
 }
