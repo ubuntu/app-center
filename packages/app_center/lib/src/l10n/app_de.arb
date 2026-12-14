@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Verifizierter Herausgeber: Eine vertrauenswürdige Organisation, die von Canonical verifiziert wurde, um echte, gut gepflegte Snaps zu veröffentlichen.",
     "appDetailsStarredPublisherTooltip": "Hervorgehobener Herausgeber: Ein vertrauenswürdiges Gemeinschaftsmitglied, das von Canonical für die Veröffentlichung hochwertiger Snaps anerkannt wurde.",
     "appDetailsPackageNameLabel": "Paketname",
-    "appDetailsPackageDetailsLabel": "Paketdetails"
+    "appDetailsPackageDetailsLabel": "Paketdetails",
+    "appDetailsUninstallChooseMessage": "{appName} ist sowohl als Deb- als auch als Snap-Paket installiert. Welches möchten Sie deinstallieren?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Beide",
+    "appDetailsUninstallBothDescription": "Entfernt {appName} vollständig",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Version {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Version {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "App-Daten werden von verschiedenen Paketformaten nicht gemeinsam genutzt."
 }
