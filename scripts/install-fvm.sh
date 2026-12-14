@@ -103,10 +103,19 @@ if [ -d "$FMV_DIR_BIN" ]; then
     fi
 fi
 
-# Download FVM
-URL="https://github.com/$FVM_REPO/releases/download/$FVM_VERSION/fvm-$FVM_VERSION-$OS-$ARCH.tar.gz"
-if ! curl "${CURL_OPTS[@]}" "$URL" -o fvm.tar.gz; then
-    error "Download failed. Check your internet connection and URL: $URL"
+# Download FVM, or use the release tarball from FVM_TARBALL_CACHE when that
+# directory has it (CI restores it there).
+TARBALL="fvm-$FVM_VERSION-$OS-$ARCH.tar.gz"
+if [ -n "$FVM_TARBALL_CACHE" ] && [ -f "$FVM_TARBALL_CACHE/$TARBALL" ]; then
+    log_message "Using cached $FVM_TARBALL_CACHE/$TARBALL."
+    if ! cp "$FVM_TARBALL_CACHE/$TARBALL" fvm.tar.gz; then
+        error "Failed to copy the cached FVM tarball."
+    fi
+else
+    URL="https://github.com/$FVM_REPO/releases/download/$FVM_VERSION/$TARBALL"
+    if ! curl "${CURL_OPTS[@]}" "$URL" -o fvm.tar.gz; then
+        error "Download failed. Check your internet connection and URL: $URL"
+    fi
 fi
 
 
