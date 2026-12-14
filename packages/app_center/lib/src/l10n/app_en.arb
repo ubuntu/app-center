@@ -352,16 +352,10 @@
             }
         }
     },
-    "appDetailsUninstallChooseMessage": "{appName} is installed as a {first} and a {second}. Which one do you want to uninstall?",
+    "appDetailsUninstallChooseMessage": "{appName} is installed as both a Deb and a Snap. Which one do you want to uninstall?",
     "@appDetailsUninstallChooseMessage": {
         "placeholders": {
             "appName": {
-                "type": "String"
-            },
-            "first": {
-                "type": "String"
-            },
-            "second": {
                 "type": "String"
             }
         }

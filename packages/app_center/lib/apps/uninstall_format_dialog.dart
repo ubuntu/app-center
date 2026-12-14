@@ -102,13 +102,7 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (options.length > 1)
-                Text(
-                  l10n.appDetailsUninstallChooseMessage(
-                    appName,
-                    options.first.format.localize(l10n),
-                    options.last.format.localize(l10n),
-                  ),
-                ),
+                Text(l10n.appDetailsUninstallChooseMessage(appName)),
               const SizedBox(height: kSpacing),
               if (options.isEmpty)
                 const Center(child: YaruCircularProgressIndicator())

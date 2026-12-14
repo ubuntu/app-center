@@ -73,7 +73,7 @@ void main() {
     expect(find.text(l10n.snapActionRemoveLabel), findsNWidgets(2));
     expect(
       find.text(
-        l10n.appDetailsUninstallChooseMessage('Snap App', 'Deb', 'Snap'),
+        l10n.appDetailsUninstallChooseMessage('Snap App'),
       ),
       findsOneWidget,
     );
