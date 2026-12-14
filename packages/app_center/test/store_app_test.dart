@@ -375,6 +375,12 @@ void main() {
         registerMockDriversService();
 
         final container = createContainer();
+        // Subscribe before pumping: expectLater can't start while pumpWidget
+        // is running.
+        final emitsException = expectLater(
+          container.read(errorStreamProvider.future).asStream(),
+          emits(exception),
+        );
         unawaited(
           runZonedGuarded(
             () async {
@@ -394,10 +400,7 @@ void main() {
           ),
         );
 
-        await expectLater(
-          container.read(errorStreamProvider.future).asStream(),
-          emits(exception),
-        );
+        await emitsException;
       },
     );
 
