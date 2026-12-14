@@ -18,9 +18,7 @@ const _allowedArgs = ['prepare', 'test'];
 Future<void> main(List<String> arguments) async {
   if (arguments.length != 1 || !_allowedArgs.contains(arguments.single)) {
     final usageArgs = _allowedArgs.join('|');
-    stderr.writeln(
-      'Usage: dart scripts/customer_testing.dart <$usageArgs>',
-    );
+    stderr.writeln('Usage: dart scripts/customer_testing.dart <$usageArgs>');
     if (arguments.isNotEmpty) {
       stderr.writeln('Unknown arguments: ${arguments.join(' ')}');
     }
@@ -90,8 +88,10 @@ Future<bool> _test(Directory root) async {
   for (final selected in selectedCases) {
     final fileName = selected.file.split('/').last;
     // Labels name evidence files, which artifact uploads restrict (no `:`).
-    final testName =
-        selected.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._]+'), '-');
+    final testName = selected.name.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9._]+'),
+      '-',
+    );
     final label = '$fileName--$testName';
     final outcome = await _runSelectedCase(label, selected, appCenterPkg);
     if (outcome case _CaseFailed(:final reason)) {
@@ -294,7 +294,8 @@ Future<_CaseOutcome> _runSelectedCase(
     argv,
     exit: passed ? 0 : 1,
     stopwatch: stopwatch,
-    note: 'passed=$passed testDone=${machine.matchingDone} '
+    note:
+        'passed=$passed testDone=${machine.matchingDone} '
         'skipped=${machine.skippedDone} result=${machine.results} '
         'malformed=${machine.malformed} reason=$reason',
   );
@@ -375,10 +376,11 @@ _MachineOutput _interpretMachineOutput(String stdoutText, String expectedName) {
     eventCount++;
     switch (event) {
       case {
-          'type': 'testStart',
-          'test': {'id': final int id, 'name': final String name} &&
-              final Map<String, Object?> test,
-        }:
+        'type': 'testStart',
+        'test':
+            {'id': final int id, 'name': final String name} &&
+            final Map<String, Object?> test,
+      }:
         final metadata = test['metadata'];
         final hidden =
             metadata is Map<String, Object?> && metadata['hidden'] == true;
@@ -436,8 +438,9 @@ Future<bool> _withMelos(
   Directory root,
   Future<bool> Function(_RunMelos runMelos) body,
 ) async {
-  final shimDir =
-      Directory.systemTemp.createTempSync('customer-testing-melos-');
+  final shimDir = Directory.systemTemp.createTempSync(
+    'customer-testing-melos-',
+  );
   try {
     final shimFile = File('${shimDir.path}/melos');
     shimFile.writeAsStringSync(
@@ -446,8 +449,10 @@ Future<bool> _withMelos(
     );
     final chmod = Process.runSync('chmod', ['+x', shimFile.path]);
     if (chmod.exitCode != 0) {
-      stderr.writeln('[customer-testing] could not make Melos shim executable: '
-          '${chmod.stderr}');
+      stderr.writeln(
+        '[customer-testing] could not make Melos shim executable: '
+        '${chmod.stderr}',
+      );
       return false;
     }
 
@@ -456,12 +461,12 @@ Future<bool> _withMelos(
     environment['PATH'] = '${shimDir.path}:${environment['PATH'] ?? ''}';
 
     Future<bool> runMelos(String label, List<String> arguments) => _runPhase(
-          label: label,
-          executable: _dart,
-          arguments: ['run', 'melos', '--sdk-path', 'auto', ...arguments],
-          workingDirectory: root,
-          environment: environment,
-        );
+      label: label,
+      executable: _dart,
+      arguments: ['run', 'melos', '--sdk-path', 'auto', ...arguments],
+      workingDirectory: root,
+      environment: environment,
+    );
 
     return await body(runMelos);
   } finally {
@@ -538,14 +543,14 @@ void _logPhaseEnd(
 Future<void> _recordEnvironment(Directory root, String command) async {
   final stopwatch = Stopwatch()..start();
   final dart = _dart;
-  final version = await _capture(
-    'flutter',
-    const ['--version', '--machine'],
-    root,
-  );
+  final version = await _capture('flutter', const [
+    '--version',
+    '--machine',
+  ], root);
   final revision = await _capture('git', const ['rev-parse', 'HEAD'], root);
-  final gitRevision =
-      revision.exit == 0 ? revision.output.trim() : 'unavailable';
+  final gitRevision = revision.exit == 0
+      ? revision.output.trim()
+      : 'unavailable';
   final environment = <String, Object?>{
     'command': command,
     'cwd': root.path,
@@ -582,10 +587,7 @@ Future<({int exit, String output})> _capture(
       arguments,
       workingDirectory: workingDirectory.path,
     );
-    return (
-      exit: result.exitCode,
-      output: '${result.stdout}${result.stderr}',
-    );
+    return (exit: result.exitCode, output: '${result.stdout}${result.stderr}');
   } on ProcessException catch (error) {
     return (exit: 127, output: error.message);
   }
