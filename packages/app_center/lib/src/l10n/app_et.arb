@@ -641,5 +641,42 @@
     "appDetailsVerifiedPublisherTooltip": "Kontrollitud avaldaja: Canonicali poolt kontrollitud avaldaja, kes teeb õigeid ja kenasti hooldatud snap-pakette.",
     "appDetailsStarredPublisherTooltip": "Tärniga märgitud avaldaja: Canonicali tunnustatud usaldusväärne kogukonnaliige, kes avaldab kvaliteetseid snap-pakette.",
     "appDetailsPackageNameLabel": "Paketi nimi",
-    "appDetailsPackageDetailsLabel": "Paketi andmed"
+    "appDetailsPackageDetailsLabel": "Paketi andmed",
+    "appDetailsUninstallChooseMessage": "„{appName}“ rakendus on paigaldatud nii deb-, kui ka snap-paketina. Kumma neist tahaksid eemaldada?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Mõlemad",
+    "appDetailsUninstallBothDescription": "„{appName}“ pakett saab täies mahus eemaldatud",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Versioon {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Versioon {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Rakenduse andmed pole nende pakettide vahel jagatud."
 }
