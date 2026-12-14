@@ -42,6 +42,22 @@ Finder findMaterialTooltip(String message) => find.byWidgetPredicate(
   (widget) => widget is Tooltip && widget.message == message,
 );
 
+/// Loads the font that [WidgetTesterX.pumpApp] uses.
+///
+/// `flutter_test_config.dart` calls this once per test file, before any test
+/// runs. Loading a font makes the engine send a `fontsChange` system message,
+/// and if that arrives during a test, the frame it schedules is still pending
+/// when the test ends, which fails the test.
+Future<void> loadUbuntuFont() async {
+  final ubuntuRegular = File('test/fonts/Ubuntu-Regular.ttf');
+  final content = ByteData.view(
+    Uint8List.fromList(ubuntuRegular.readAsBytesSync()).buffer,
+  );
+  final fontLoader = FontLoader('UbuntuRegular')
+    ..addFont(Future.value(content));
+  await fontLoader.load();
+}
+
 extension WidgetTesterX on WidgetTester {
   BuildContext get context => element(find.byType(Scaffold).first);
   AppLocalizations get l10n => AppLocalizations.of(context);
@@ -50,13 +66,6 @@ extension WidgetTesterX on WidgetTester {
     // The intended minimum size of the window.
     view.physicalSize =
         (const Size(800, 600) + const Offset(54, 54)) * view.devicePixelRatio;
-    final ubuntuRegular = File('test/fonts/Ubuntu-Regular.ttf');
-    final content = ByteData.view(
-      Uint8List.fromList(ubuntuRegular.readAsBytesSync()).buffer,
-    );
-    final fontLoader = FontLoader('UbuntuRegular')
-      ..addFont(Future.value(content));
-    await fontLoader.load();
     return pumpWidget(
       MaterialApp(
         theme: ThemeData(fontFamily: 'UbuntuRegular'),
@@ -73,13 +82,6 @@ extension WidgetTesterX on WidgetTester {
   Future<void> pumpScopedApp(WidgetBuilder builder) async {
     view.physicalSize =
         (const Size(800, 600) + const Offset(54, 54)) * view.devicePixelRatio;
-    final ubuntuRegular = File('test/fonts/Ubuntu-Regular.ttf');
-    final content = ByteData.view(
-      Uint8List.fromList(ubuntuRegular.readAsBytesSync()).buffer,
-    );
-    final fontLoader = FontLoader('UbuntuRegular')
-      ..addFont(Future.value(content));
-    await fontLoader.load();
     return pumpWidget(
       ProviderScope(
         retry: (_, _) => null,

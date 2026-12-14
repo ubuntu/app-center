@@ -1,7 +1,7 @@
 import 'package:app_center/apps/app_page.dart';
 import 'package:app_center/layout.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 const _mediumWidth = 900.0;
