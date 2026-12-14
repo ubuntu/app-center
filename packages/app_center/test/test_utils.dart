@@ -1007,8 +1007,12 @@ class FakePackageDetailsBackend implements PackageDetailsBackend {
   /// Makes [listDependents] fail.
   Exception? dependentsError;
 
+  /// When set, [listDependents] waits for it before answering.
+  Completer<void>? dependentsGate;
+
   @override
   Future<List<String>> listDependents(Ref ref, SourceKey key) async {
+    await dependentsGate?.future;
     if (dependentsError != null) throw dependentsError!;
     return dependentsBySource[key] ?? const [];
   }

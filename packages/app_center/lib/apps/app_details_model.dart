@@ -211,48 +211,52 @@ class AppDetailsModel extends _$AppDetailsModel {
 
   /// Builds the coordinator request of a mutating [binding], after checking
   /// what an uninstall would also remove.
+  ///
+  /// The model may be disposed while the dependents are listed or confirmed,
+  /// so everything it needs is read first and [Ref.mounted] is checked after
+  /// each await.
   Future<(OperationRequest?, CommandReceipt?)> _prepare(
     ActionBinding binding, {
     Future<bool> Function(List<String> dependents)? confirmUninstall,
   }) async {
-    if (binding.kind == ActionKind.uninstall) {
-      final check = ref.read(uninstallCheckProvider.notifier);
-      if (!check.begin()) {
-        return (null, const CommandReceipt.rejected(CommandRejection.busy));
-      }
-      try {
-        final List<String> dependents;
-        try {
-          dependents =
-              await ref
-                  .read(packageDetailsBackendsProvider)[binding.source.format]
-                  ?.listDependents(ref, binding.source) ??
-              const <String>[];
-        } on Exception catch (error) {
-          ref.read(errorStreamControllerProvider).add(error);
-          return (
-            null,
-            const CommandReceipt.rejected(CommandRejection.failed),
-          );
-        }
-        if (dependents.isNotEmpty &&
-            !(await confirmUninstall?.call(dependents) ?? false)) {
-          return (null, const CommandReceipt.completed());
-        }
-      } finally {
-        check.end();
-      }
-    }
-    return (
-      OperationRequest(
-        source: binding.source,
-        command: binding.command!,
-        targetLabel: binding.targetLabel,
-        targetCandidate: binding.targetCandidate,
-        lockKeys: _lockKeys(),
-      ),
-      null,
+    const failed = CommandReceipt.rejected(CommandRejection.failed);
+    final request = OperationRequest(
+      source: binding.source,
+      command: binding.command!,
+      targetLabel: binding.targetLabel,
+      targetCandidate: binding.targetCandidate,
+      lockKeys: _lockKeys(),
     );
+    if (binding.kind != ActionKind.uninstall) return (request, null);
+
+    final check = ref.read(uninstallCheckProvider.notifier);
+    if (!check.begin()) {
+      return (null, const CommandReceipt.rejected(CommandRejection.busy));
+    }
+    try {
+      final backend = ref.read(
+        packageDetailsBackendsProvider,
+      )[binding.source.format];
+      final List<String> dependents;
+      try {
+        dependents =
+            await backend?.listDependents(ref, binding.source) ??
+            const <String>[];
+      } on Exception catch (error) {
+        if (!ref.mounted) return (null, failed);
+        ref.read(errorStreamControllerProvider).add(error);
+        return (null, failed);
+      }
+      if (!ref.mounted) return (null, failed);
+      if (dependents.isNotEmpty &&
+          !(await confirmUninstall?.call(dependents) ?? false)) {
+        return (null, const CommandReceipt.completed());
+      }
+      if (!ref.mounted) return (null, failed);
+    } finally {
+      check.end();
+    }
+    return (request, null);
   }
 
   Future<void> cancel(OperationId operationId) async {

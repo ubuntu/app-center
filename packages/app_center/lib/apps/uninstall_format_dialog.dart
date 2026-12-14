@@ -6,41 +6,31 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
-/// The choice made in the uninstall format dialog.
-enum UninstallSelection { snap, deb, both }
+/// The order the formats are listed in: debs before snaps.
+const _listingOrder = [PackageFormat.deb, PackageFormat.snap];
 
-extension UninstallSelectionX on UninstallSelection {
-  /// The package format removed by this choice, or null for [both].
-  PackageFormat? get format => switch (this) {
-    UninstallSelection.snap => PackageFormat.snap,
-    UninstallSelection.deb => PackageFormat.deb,
-    UninstallSelection.both => null,
-  };
-
-  /// Whether this choice removes only [format].
-  bool isSingle(PackageFormat other) => format == other;
-
-  /// Whether both installed formats are removed.
-  bool get isBoth => this == UninstallSelection.both;
-
-  /// The uninstall action ids of the installed [options] this choice covers.
-  List<ActionId> actionIds(List<FormatOption> options) => [
-    for (final option in options)
-      if (option.installState == InstallState.installed &&
-          option.action != null &&
-          (isBoth || isSingle(option.format)))
-        option.action!.id,
-  ];
-}
+/// The uninstall action ids of the installed [options] among [formats].
+List<ActionId> uninstallActionIds(
+  List<FormatOption> options,
+  Set<PackageFormat> formats,
+) => [
+  for (final option in options)
+    if (option.installState == InstallState.installed &&
+        option.action != null &&
+        formats.contains(option.format))
+      option.action!.id,
+];
 
 /// Asks which package format to uninstall, when the app is installed in more
-/// than one. Returns the choice, or null when the dialog is cancelled.
-Future<UninstallSelection?> showUninstallFormatDialog(
+/// than one. Returns the formats to uninstall, or null when the dialog is
+/// cancelled.
+Future<Set<PackageFormat>?> showUninstallFormatDialog(
   BuildContext context,
   AppDetailsEntry entry,
 ) => showDialog(
@@ -60,8 +50,8 @@ class UninstallFormatDialog extends ConsumerStatefulWidget {
 }
 
 class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
-  /// Selected option; null before the formats are known.
-  UninstallSelection? _selected;
+  /// Formats picked by the user; null while the default applies.
+  Set<PackageFormat>? _selected;
 
   @override
   Widget build(BuildContext context) {
@@ -69,32 +59,31 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
     final state = ref.watch(appDetailsModelProvider(widget.entry)).value;
     final appName = state?.app.name.valueOrNull ?? state?.app.appId ?? '';
     // Only installed formats can be uninstalled.
-    // Debs are listed before snaps.
-    final options = [
-      for (final format in state?.formats ?? const <FormatOption>[])
-        if (format.installState == InstallState.installed) format,
-    ]..sort((a, b) => b.format.index.compareTo(a.format.index));
-    // Removing both formats is the default choice.
-    if (options.isNotEmpty && _selected == null) {
-      _selected = UninstallSelection.both;
-    }
-    final chosen = _selected;
-
-    // The choice is blocked when its format cannot be removed, or when the
-    // Both choice covers a format that cannot be removed.
-    final blocked = switch (chosen) {
-      final selected? when selected.isBoth => options.any(
-        (option) => option.action?.enabled != true,
-      ),
-      // The format may stop being installed while the dialog is open.
-      final selected? =>
-        options
-                .firstWhereOrNull((option) => option.format == selected.format)
-                ?.action
-                ?.enabled !=
-            true,
-      null => true,
-    };
+    final options =
+        [
+          for (final format in state?.formats ?? const <FormatOption>[])
+            if (format.installState == InstallState.installed) format,
+        ]..sort(
+          (a, b) => _listingOrder
+              .indexOf(a.format)
+              .compareTo(_listingOrder.indexOf(b.format)),
+        );
+    final installed = {for (final option in options) option.format};
+    // Removing every installed format is the default choice. It is resolved
+    // here rather than stored, so it covers formats that are still loading.
+    // A picked format may stop being installed while the dialog is open.
+    final chosen = options.isEmpty
+        ? null
+        : _selected?.intersection(installed) ?? installed;
+    // The choice is blocked when it is empty or covers a format that cannot
+    // be removed.
+    final blocked =
+        chosen == null ||
+        chosen.isEmpty ||
+        options.any(
+          (option) =>
+              chosen.contains(option.format) && option.action?.enabled != true,
+        );
 
     final theme = Theme.of(context);
 
@@ -128,8 +117,7 @@ class _UninstallFormatDialogState extends ConsumerState<UninstallFormatDialog> {
                   options: options,
                   selected: chosen,
                   appName: appName,
-                  onSelected: (selection) =>
-                      setState(() => _selected = selection),
+                  onSelected: (formats) => setState(() => _selected = formats),
                 ),
               const SizedBox(height: kSpacingSmall),
               Text(
@@ -172,40 +160,44 @@ class _FormatsRadioGroup extends StatelessWidget {
   });
 
   final List<FormatOption> options;
-  final UninstallSelection? selected;
+  final Set<PackageFormat>? selected;
   final String appName;
-  final ValueChanged<UninstallSelection> onSelected;
+  final ValueChanged<Set<PackageFormat>> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    UninstallSelection selectionOf(FormatOption option) =>
-        switch (option.format) {
-          PackageFormat.snap => UninstallSelection.snap,
-          PackageFormat.deb => UninstallSelection.deb,
-        };
+    // Radio values are compared by identity, so the choices are created once
+    // per build and the selection is resolved to one of them.
+    final choices = [
+      for (final option in options) {option.format},
+      {for (final option in options) option.format},
+    ];
+    final groupValue = choices.firstWhereOrNull(
+      (choice) => selected != null && setEquals(choice, selected),
+    );
 
-    return RadioGroup<UninstallSelection>(
-      groupValue: selected,
-      onChanged: (selection) {
-        if (selection != null) onSelected(selection);
+    return RadioGroup<Set<PackageFormat>>(
+      groupValue: groupValue,
+      onChanged: (formats) {
+        if (formats != null) onSelected(formats);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         spacing: kSpacingSmall,
         children: [
-          for (final option in options)
+          for (final (index, option) in options.indexed)
             _OptionCard(
-              value: selectionOf(option),
-              selected: selected,
+              value: choices[index],
+              selected: groupValue,
               title: option.format.localize(l10n),
               subtitle: _optionDescription(context, l10n, option),
             ),
           _OptionCard(
-            value: UninstallSelection.both,
-            selected: selected,
+            value: choices.last,
+            selected: groupValue,
             title: l10n.appDetailsUninstallBothLabel,
             subtitle: l10n.appDetailsUninstallBothDescription(appName),
           ),
@@ -224,8 +216,8 @@ class _OptionCard extends StatelessWidget {
     required this.subtitle,
   });
 
-  final UninstallSelection value;
-  final UninstallSelection? selected;
+  final Set<PackageFormat> value;
+  final Set<PackageFormat>? selected;
   final String title;
   final String subtitle;
 
@@ -239,7 +231,7 @@ class _OptionCard extends StatelessWidget {
       border: Border.all(
         color: isSelected ? theme.colorScheme.primary : theme.dividerColor,
       ),
-      child: RadioListTile<UninstallSelection>(
+      child: RadioListTile<Set<PackageFormat>>(
         value: value,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         contentPadding: const EdgeInsets.symmetric(horizontal: kSpacingSmall),

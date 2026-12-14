@@ -85,7 +85,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.appDetailsUninstallDataNote), findsOneWidget);
-    expect(find.byType(RadioListTile<UninstallSelection>), findsNWidgets(3));
+    expect(find.byType(RadioListTile<Set<PackageFormat>>), findsNWidgets(3));
   });
 
   testWidgets('shows version and size of each installed format', (
@@ -135,7 +135,7 @@ void main() {
   });
 
   testWidgets('returns the chosen format', (tester) async {
-    late Future<UninstallSelection?> result;
+    late Future<Set<PackageFormat>?> result;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -196,12 +196,11 @@ void main() {
 
     expect(find.byType(UninstallFormatDialog), findsNothing);
     final choice = await result;
-    expect(choice, isNotNull);
-    expect(choice!.isSingle(PackageFormat.deb), isTrue);
+    expect(choice, {PackageFormat.deb});
   });
 
   testWidgets('preselects Both and returns it', (tester) async {
-    late Future<UninstallSelection?> result;
+    late Future<Set<PackageFormat>?> result;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -257,17 +256,17 @@ void main() {
     // Both is the default choice, so removing directly removes everything.
     expect(
       tester
-          .widget<RadioGroup<UninstallSelection>>(
-            find.byType(RadioGroup<UninstallSelection>),
+          .widget<RadioGroup<Set<PackageFormat>>>(
+            find.byType(RadioGroup<Set<PackageFormat>>),
           )
           .groupValue,
-      UninstallSelection.both,
+      {PackageFormat.snap, PackageFormat.deb},
     );
 
     await tester.tap(find.text(tester.l10n.snapActionRemoveLabel).last);
     await tester.pumpAndSettle();
 
     final choice = await result;
-    expect(choice, UninstallSelection.both);
+    expect(choice, {PackageFormat.snap, PackageFormat.deb});
   });
 }

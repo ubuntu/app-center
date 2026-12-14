@@ -470,6 +470,45 @@ void main() {
       expect(backend.executed[1].$1, testDebKey);
     });
 
+    test('does not throw when the page is left while checking', () async {
+      final ids = await startBoth();
+      backend.dependentsGate = Completer();
+
+      final receipt = model().executeSeveral(ids);
+      await settle();
+      subscription?.close();
+      await settle();
+      backend.dependentsGate!.complete();
+
+      // Nothing is started for a page that is gone.
+      expect(
+        await receipt,
+        const CommandReceipt.rejected(CommandRejection.failed),
+      );
+      expect(backend.executed, isEmpty);
+    });
+
+    test('does not throw when the page is left while confirming', () async {
+      final ids = await startBoth();
+      backend.dependentsBySource[testSnapKey] = ['other'];
+      final answer = Completer<bool>();
+
+      final receipt = model().executeSeveral(
+        ids,
+        confirmUninstall: (_) => answer.future,
+      );
+      await settle();
+      subscription?.close();
+      await settle();
+      answer.complete(true);
+
+      expect(
+        await receipt,
+        const CommandReceipt.rejected(CommandRejection.failed),
+      );
+      expect(backend.executed, isEmpty);
+    });
+
     test('starts nothing when an action is stale', () async {
       final ids = await startBoth();
 

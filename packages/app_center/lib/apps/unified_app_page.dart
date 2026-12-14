@@ -211,30 +211,28 @@ class _ActionBar extends ConsumerWidget {
     ].nonNulls.toList();
 
     Future<void> runUninstall() async {
-      if (installedActions.length < 2) {
-        final action = installedActions.single;
-        if (!action.enabled) return;
-        await model.execute(
-          action.id,
-          confirmUninstall: (dependents) => confirmUninstallWithDependents(
+      Future<bool> confirm(List<String> dependents) =>
+          confirmUninstallWithDependents(
             context,
             appName: state.app.name.valueOrNull ?? state.app.appId,
             dependents: dependents,
-          ),
-        );
+          );
+
+      // Nothing to remove, e.g. the state changed since the button was built.
+      if (installedActions.isEmpty) return;
+      if (installedActions.length == 1) {
+        final action = installedActions.single;
+        if (!action.enabled) return;
+        await model.execute(action.id, confirmUninstall: confirm);
         return;
       }
-      final choice = await showUninstallFormatDialog(context, entry);
-      if (!context.mounted || choice == null) return;
+      final formats = await showUninstallFormatDialog(context, entry);
+      if (!context.mounted || formats == null) return;
       // Every action is validated before the first one starts, so a disabled
       // uninstall leaves both formats untouched.
       await model.executeSeveral(
-        choice.actionIds(state.formats),
-        confirmUninstall: (dependents) => confirmUninstallWithDependents(
-          context,
-          appName: state.app.name.valueOrNull ?? state.app.appId,
-          dependents: dependents,
-        ),
+        uninstallActionIds(state.formats, formats),
+        confirmUninstall: confirm,
       );
     }
 
