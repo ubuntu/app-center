@@ -43,16 +43,14 @@ parts:
       fi
 
       fvm install
-      fvm dart pub global activate melos
 
-      set +e # ignore pub errors
-      # when building locally artifacts can pollute the container and cause builds to fail
-      # this helps increase reliability for local builds
-      fvm dart pub global run melos clean
-      fvm dart pub global run melos bootstrap
-      set -e
+      # Run the Melos version locked in pubspec.lock.
+      # When building locally, artifacts can pollute the container and cause
+      # builds to fail. Cleaning first helps, but a failed clean is not fatal.
+      fvm dart run melos clean || true
+      fvm dart run melos bootstrap
 
-      fvm dart pub global run melos exec -c 1 --fail-fast --depends-on=build_runner --order-dependents -- \
+      fvm dart run melos exec -c 1 --fail-fast --depends-on=build_runner --order-dependents -- \
       fvm dart run build_runner build
 
       cd packages/app_center
