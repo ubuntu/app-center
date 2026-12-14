@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_model.dart';
@@ -95,13 +94,6 @@ void main() {
     tester.view.physicalSize =
         (const Size(800, 600) + const Offset(54, 54)) *
         tester.view.devicePixelRatio;
-    final ubuntuRegular = File('test/fonts/Ubuntu-Regular.ttf');
-    final content = ByteData.view(
-      Uint8List.fromList(ubuntuRegular.readAsBytesSync()).buffer,
-    );
-    final fontLoader = FontLoader('UbuntuRegular')
-      ..addFont(Future.value(content));
-    await fontLoader.load();
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
