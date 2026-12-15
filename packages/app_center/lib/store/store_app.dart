@@ -68,6 +68,13 @@ class _StoreAppState extends ConsumerState<StoreApp>
 
   void _handlePointerDown(PointerDownEvent event) {
     if (event.buttons & kBackMouseButton == 0) return;
+    _goBack();
+  }
+
+  /// Goes back to the previous page, unless a dialog is open (in which case
+  /// the dialog owns the back action) or there is no page to go back to.
+  /// Shared by the mouse back button and the Alt+Left keyboard shortcut.
+  void _goBack() {
     final rootNavigator = ref
         .read(materialAppNavigatorKeyProvider)
         .currentState;
@@ -128,6 +135,8 @@ class _StoreAppState extends ConsumerState<StoreApp>
               ServicesBinding.instance.exitApplication(AppExitType.cancelable),
             );
           },
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+              _goBack,
         },
         child: YaruTheme(
           builder: (context, yaru, child) => MaterialApp(

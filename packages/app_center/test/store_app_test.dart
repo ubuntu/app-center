@@ -375,6 +375,12 @@ void main() {
         registerMockDriversService();
 
         final container = createContainer();
+        // Subscribe before pumping: expectLater can't start while pumpWidget
+        // is running.
+        final emitsException = expectLater(
+          container.read(errorStreamProvider.future).asStream(),
+          emits(exception),
+        );
         unawaited(
           runZonedGuarded(
             () async {
@@ -394,10 +400,7 @@ void main() {
           ),
         );
 
-        await expectLater(
-          container.read(errorStreamProvider.future).asStream(),
-          emits(exception),
-        );
+        await emitsException;
       },
     );
 
@@ -596,6 +599,66 @@ void main() {
         binding.requestedExitCode,
         0,
       );
+    });
+
+    testWidgets('Alt+Left goes back from a pushed page', (tester) async {
+      registerMockService<GtkApplicationNotifier>(
+        createMockGtkApplicationNotifier(),
+      );
+      registerMockService<RatingsService>(registerMockRatingsService());
+      registerMockSnapdService();
+      registerMockDriversService();
+
+      await tester.pumpWidget(const ProviderScope(child: StoreApp()));
+      final pagesNavigator = tester.state<NavigatorState>(
+        find.descendant(
+          of: find.byType(YaruMasterDetailPage),
+          matching: find.byType(Navigator),
+        ),
+      );
+      unawaited(pagesNavigator.pushNamed(StoreRoutes.manage));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(pagesNavigator.canPop(), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(pagesNavigator.canPop(), isFalse);
+    });
+
+    testWidgets('Alt+Left does nothing on the home page', (tester) async {
+      registerMockService<GtkApplicationNotifier>(
+        createMockGtkApplicationNotifier(),
+      );
+      registerMockService<RatingsService>(registerMockRatingsService());
+      registerMockSnapdService();
+      registerMockDriversService();
+
+      await tester.pumpWidget(const ProviderScope(child: StoreApp()));
+      final pagesNavigator = tester.state<NavigatorState>(
+        find.descendant(
+          of: find.byType(YaruMasterDetailPage),
+          matching: find.byType(Navigator),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(pagesNavigator.canPop(), isFalse);
+      final homeContext = tester.element(find.byType(ExplorePage));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+
+      expect(ModalRoute.isCurrentOf(homeContext), isTrue);
+      expect(pagesNavigator.canPop(), isFalse);
     });
   });
 
