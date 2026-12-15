@@ -82,4 +82,10 @@ Lint rules come from `ubuntu_lints`. Each package's `analysis_options.yaml` only
 
 # Contribution Checklist
 
-Before finishing any code change, run `melos verify` from the repository root, after the Setup steps. The change is done only when it exits `0`; judge it by its exit code and full output, not a truncated or piped summary.
+Before finishing any code change, run melos verify from the repository root, after the Setup steps. The change is done only when it exits 0.
+
+Always run it with pipefail so that a filter on the output can't hide a failure:
+
+```bash
+set -o pipefail; melos verify 2>&1 | tail -n 60
+```
