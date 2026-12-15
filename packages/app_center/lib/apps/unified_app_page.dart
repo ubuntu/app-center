@@ -360,10 +360,6 @@ class _InfoBar extends StatelessWidget {
             size == null ? kMissingValue : context.formatByteSize(size.bytes),
           ),
         ),
-        _InfoItem(
-          label: Text(l10n.appDetailsPackageFormatLabel),
-          value: Text(active.format.localize(l10n)),
-        ),
       ],
     );
   }
@@ -439,6 +435,9 @@ class _AdditionalInfo extends StatelessWidget {
     final notAvailable = l10n.appDetailsNotAvailable;
     final categories = _categoryLabels(l10n, active.categories);
     final links = footer.links.valueOrNull ?? const {};
+    final packageName = state.formats
+        .firstWhereOrNull((format) => format.sourceId == active.sourceId)
+        ?.packageName;
     final installDate = footer.installDate.valueOrNull;
     final releaseDate = state.release.releaseDate.valueOrNull;
 
@@ -504,6 +503,16 @@ class _AdditionalInfo extends StatelessWidget {
                           ),
                       ],
                     ),
+            ),
+            item(
+              l10n.appDetailsPackageNameLabel,
+              packageName == null || packageName.isEmpty
+                  ? notAvailable
+                  : packageName,
+            ),
+            item(
+              l10n.appDetailsPackageFormatLabel,
+              active.format.localize(l10n),
             ),
           ],
         ),
