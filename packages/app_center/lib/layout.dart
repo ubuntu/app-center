@@ -135,29 +135,22 @@ class ResponsiveLayoutScrollView extends StatelessWidget {
   const ResponsiveLayoutScrollView({
     super.key,
     this.slivers = const [],
-    this.centerContent = true,
   });
 
   final List<Widget> slivers;
-
-  /// Whether to center the slivers within the standard app-card width.
-  final bool centerContent;
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayoutBuilder(
       builder: (context) {
         return CustomScrollView(
-          slivers: !centerContent
-              ? slivers
-              : slivers
-                    .map(
-                      (s) => SliverPadding(
-                        padding: ResponsiveLayout.paddingOf(context),
-                        sliver: s,
-                      ),
-                    )
-                    .toList(),
+          slivers: [
+            for (final sliver in slivers)
+              SliverPadding(
+                padding: ResponsiveLayout.paddingOf(context),
+                sliver: sliver,
+              ),
+          ],
         );
       },
     );

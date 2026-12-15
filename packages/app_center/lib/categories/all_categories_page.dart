@@ -48,7 +48,6 @@ class AllCategoriesPage extends StatelessWidget {
                   ),
                   child: Semantics(
                     header: true,
-                    focused: true,
                     child: Text(
                       label(context),
                       style: Theme.of(context).textTheme.headlineSmall,

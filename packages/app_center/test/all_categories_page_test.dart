@@ -1,21 +1,24 @@
 import 'package:app_center/categories/categories.dart';
-import 'package:app_center/l10n.dart';
-import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store_app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gtk/gtk.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
+import 'all_categories_test_utils.dart';
 import 'test_utils.dart';
 
 void main() {
   tearDown(resetAllServices);
+  _directoryTests();
+  group('store navigation', _storeNavigationTests);
+}
 
+void _storeNavigationTests() {
+  setUp(registerAllCategoriesStoreServices);
   testWidgets(
     'sidebar places All categories after Games and separates Manage',
     (
@@ -86,10 +89,10 @@ void main() {
 
       await tester.tap(all);
       await tester.pumpAndSettle();
-      expect(tester.widget<YaruMasterTile>(all).selected, isTrue);
+      expectAllCategoriesSelected(tester);
       await tester.tapAt(lineRect.center);
       await tester.pumpAndSettle();
-      expect(tester.widget<YaruMasterTile>(all).selected, isTrue);
+      expectAllCategoriesSelected(tester);
       Focus.of(
         tester.element(find.text(tester.l10n.snapCategoryAll).first),
       ).requestFocus();
@@ -106,6 +109,64 @@ void main() {
     semanticsEnabled: true,
   );
 
+  for (final category in [
+    SnapCategoryEnum.artAndDesign,
+    SnapCategoryEnum.productivity,
+    SnapCategoryEnum.featured,
+    SnapCategoryEnum.games,
+  ]) {
+    testWidgets(
+      'opens ${category.name} snap results and returns to the directory',
+      (tester) async {
+        final snapSearch = createMockSnapSearchProvider({
+          SnapSearchParameters(category: category): [matchingCategorySnap],
+        });
+        await _pumpStore(
+          tester,
+          app: ProviderScope(
+            overrides: [
+              snapSearchProvider.overrideWith(
+                (ref, query) => snapSearch(query),
+              ),
+            ],
+            child: const StoreApp(),
+          ),
+        );
+
+        final tile = find.widgetWithText(
+          YaruMasterTile,
+          tester.l10n.snapCategoryAll,
+        );
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        final page = find.byType(AllCategoriesPage);
+        final scrollable = find.descendant(
+          of: page,
+          matching: find.byType(Scrollable),
+        );
+        final card = find.descendant(
+          of: page,
+          matching: find.widgetWithText(Card, category.localize(tester.l10n)),
+        );
+        await tester.scrollUntilVisible(card, 250, scrollable: scrollable);
+        await tester.pumpAndSettle();
+        final cardRect = tester.getRect(card);
+        await tester.tapAt(cardRect.bottomRight - const Offset(12, 12));
+        await tester.pumpAndSettle();
+
+        expectCategoryResults(tester, category);
+
+        await tester.tap(find.byType(YaruBackButton));
+        await tester.pumpAndSettle();
+        expect(page, findsOneWidget);
+        expect(tester.getRect(card), cardRect);
+        expectAllCategoriesSelected(tester);
+      },
+    );
+  }
+}
+
+void _directoryTests() {
   testWidgets('lists all 20 visible categories in enum order offline', (
     tester,
   ) async {
@@ -169,86 +230,12 @@ void main() {
       }
     });
   }
-
-  for (final category in [
-    SnapCategoryEnum.artAndDesign,
-    SnapCategoryEnum.productivity,
-    SnapCategoryEnum.featured,
-    SnapCategoryEnum.games,
-  ]) {
-    testWidgets(
-      'opens ${category.name} snap results and returns to the directory',
-      (
-        tester,
-      ) async {
-        final result = createSnap(name: 'test-snap', title: 'Matching Snap');
-        final snapSearch = createMockSnapSearchProvider({
-          SnapSearchParameters(category: category): [result],
-        });
-        await _pumpStore(
-          tester,
-          app: ProviderScope(
-            overrides: [
-              snapSearchProvider.overrideWith(
-                (ref, query) => snapSearch(query),
-              ),
-            ],
-            child: const StoreApp(),
-          ),
-        );
-
-        final tile = find.widgetWithText(
-          YaruMasterTile,
-          tester.l10n.snapCategoryAll,
-        );
-        await tester.tap(tile);
-        await tester.pumpAndSettle();
-        final page = find.byType(AllCategoriesPage);
-        final scrollable = find.descendant(
-          of: page,
-          matching: find.byType(Scrollable),
-        );
-        final card = find.descendant(
-          of: page,
-          matching: find.widgetWithText(Card, category.localize(tester.l10n)),
-        );
-        await tester.scrollUntilVisible(card, 250, scrollable: scrollable);
-        await tester.pumpAndSettle();
-        final cardRect = tester.getRect(card);
-        await tester.tapAt(cardRect.bottomRight - const Offset(12, 12));
-        await tester.pumpAndSettle();
-
-        final results = find.byType(SearchPage);
-        expect(
-          tester.widget<SearchPage>(results).initialCategoryName,
-          category.categoryName,
-        );
-        expect(
-          find.descendant(of: results, matching: find.text('Matching Snap')),
-          findsOneWidget,
-        );
-        expect(tester.widget<YaruMasterTile>(tile).selected, isTrue);
-
-        await tester.tap(find.byType(YaruBackButton));
-        await tester.pumpAndSettle();
-        expect(page, findsOneWidget);
-        expect(tester.getRect(card), cardRect);
-        expect(tester.widget<YaruMasterTile>(tile).selected, isTrue);
-      },
-    );
-  }
 }
 
 Future<void> _pumpStore(
   WidgetTester tester, {
   Widget app = const ProviderScope(child: StoreApp()),
 }) async {
-  registerMockService<GtkApplicationNotifier>(
-    createMockGtkApplicationNotifier(),
-  );
-  registerMockRatingsService();
-  registerMockSnapdService();
-  registerMockDriversService();
   await tester.pumpApp((_) => app);
   await tester.pumpAndSettle();
 }
@@ -258,22 +245,13 @@ Future<void> _pumpDirectory(
   required Size size,
   Locale locale = const Locale('en'),
 }) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
-  addTearDown(tester.view.resetDevicePixelRatio);
-  addTearDown(tester.view.resetPhysicalSize);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: yaruLight.copyWith(
-        textTheme: yaruLight.textTheme.apply(
-          fontFamily: 'UbuntuRegular',
-        ),
-      ),
-      locale: locale,
-      localizationsDelegates: localizationsDelegates,
-      supportedLocales: supportedLocales,
-      home: const Scaffold(body: AllCategoriesPage()),
+  await tester.pumpApp(
+    (_) => const AllCategoriesPage(),
+    theme: yaruLight.copyWith(
+      textTheme: yaruLight.textTheme.apply(fontFamily: 'UbuntuRegular'),
     ),
+    locale: locale,
+    viewport: size,
   );
   await tester.pumpAndSettle();
 }

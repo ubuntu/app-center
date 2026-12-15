@@ -194,6 +194,7 @@ enum SnapCategoryEnum {
     _ => name,
   };
 
+  /// Returns the directory description; hidden categories may omit it.
   String description(AppLocalizations l10n) => switch (this) {
     artAndDesign => l10n.snapCategoryArtAndDesignDescription,
     booksAndReference => l10n.snapCategoryBooksAndReferenceDescription,
@@ -215,14 +216,7 @@ enum SnapCategoryEnum {
     serverAndCloud => l10n.snapCategoryServerAndCloudDescription,
     social => l10n.snapCategorySocialDescription,
     utilities => l10n.snapCategoryUtilitiesDescription,
-    gameDev ||
-    gameEmulators ||
-    gnomeGames ||
-    kdeGames ||
-    gameLaunchers ||
-    gameContentCreation ||
-    unknown ||
-    ubuntuDesktop => '',
+    _ => '',
   };
 
   String slogan(AppLocalizations l10n) => switch (this) {

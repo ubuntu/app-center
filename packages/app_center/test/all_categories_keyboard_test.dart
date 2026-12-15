@@ -1,8 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:app_center/categories/categories.dart';
-import 'package:app_center/l10n.dart';
-import 'package:app_center/search/search.dart';
+import 'package:app_center/search/search_provider.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store_app.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -10,14 +9,15 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gtk/gtk.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
+import 'all_categories_test_utils.dart';
 import 'test_utils.dart';
 
 void main() {
+  setUp(registerAllCategoriesStoreServices);
   tearDown(resetAllServices);
 
   testWidgets('announces the translated heading and each card as one button', (
@@ -28,13 +28,11 @@ void main() {
       size: const Size(330, 2000),
       locale: const Locale('fr'),
     );
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(AllCategoriesPage)),
-    );
+    final l10n = tester.l10n;
 
     final heading = tester.getSemantics(find.text('Toutes les catégories'));
     expect(heading.flagsCollection.isHeader, isTrue);
-    expect(heading.flagsCollection.isFocused, Tristate.isTrue);
+    expect(heading.label, 'Toutes les catégories');
 
     final root = tester.getSemantics(find.byType(Viewport));
     final nodes = _semanticsTree(root).toList();
@@ -79,12 +77,6 @@ void main() {
     (
       tester,
     ) async {
-      registerMockService<GtkApplicationNotifier>(
-        createMockGtkApplicationNotifier(),
-      );
-      registerMockRatingsService();
-      registerMockSnapdService();
-      registerMockDriversService();
       await tester.pumpApp((_) => const ProviderScope(child: StoreApp()));
       await tester.pumpAndSettle();
 
@@ -122,6 +114,9 @@ void main() {
         if (Focus.of(tester.element(firstCard)).hasPrimaryFocus) break;
         await _press(tester, LogicalKeyboardKey.tab);
       }
+      expect(_focusedSemantics(tester, viewport), [
+        tester.getSemantics(firstCard),
+      ]);
       for (final category in _categories) {
         _expectVisibleFocus(tester, category, tester.getRect(viewport));
         await _press(tester, LogicalKeyboardKey.tab);
@@ -209,17 +204,9 @@ void main() {
       tester,
     ) async {
       const category = SnapCategoryEnum.serverAndCloud;
-      final result = createSnap(name: 'test-snap', title: 'Matching Snap');
       final snapSearch = createMockSnapSearchProvider({
-        SnapSearchParameters(category: category): [result],
+        SnapSearchParameters(category: category): [matchingCategorySnap],
       });
-      registerMockService<GtkApplicationNotifier>(
-        createMockGtkApplicationNotifier(),
-      );
-      registerMockRatingsService();
-      registerMockSnapdService();
-      registerMockDriversService();
-      addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpApp(
         (_) => ProviderScope(
           overrides: [
@@ -273,16 +260,7 @@ void main() {
       expect(scrollOffset, greaterThan(0));
 
       await _press(tester, key);
-      final results = find.byType(SearchPage);
-      expect(
-        tester.widget<SearchPage>(results).initialCategoryName,
-        category.categoryName,
-      );
-      expect(
-        find.descendant(of: results, matching: find.text('Matching Snap')),
-        findsOneWidget,
-      );
-      expect(tester.widget<YaruMasterTile>(tile).selected, isTrue);
+      expectCategoryResults(tester, category);
 
       if (key == LogicalKeyboardKey.enter) {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -298,7 +276,8 @@ void main() {
         scrollOffset,
       );
       _expectVisibleFocus(tester, category, tester.getRect(viewport));
-      expect(tester.widget<YaruMasterTile>(tile).selected, isTrue);
+      expect(_focusedSemantics(tester, viewport), [tester.getSemantics(label)]);
+      expectAllCategoriesSelected(tester);
 
       await _press(tester, LogicalKeyboardKey.tab);
       _expectVisibleFocus(
@@ -323,6 +302,16 @@ Iterable<SemanticsNode> _semanticsTree(SemanticsNode node) sync* {
   }
 }
 
+Iterable<SemanticsNode> _focusedSemantics(WidgetTester tester, Finder finder) {
+  var root = tester.getSemantics(finder);
+  while (root.parent != null) {
+    root = root.parent!;
+  }
+  return _semanticsTree(root).where(
+    (node) => node.flagsCollection.isFocused == Tristate.isTrue,
+  );
+}
+
 Future<void> _pumpDirectory(
   WidgetTester tester, {
   required Size size,
@@ -330,34 +319,31 @@ Future<void> _pumpDirectory(
   bool surroundWithButtons = false,
   Locale locale = const Locale('en'),
 }) async {
-  await tester.pumpApp((context) {
-    const directory = YaruTheme(child: AllCategoriesPage());
-    final body = Directionality(
-      textDirection: direction,
-      child: surroundWithButtons
-          ? Column(
-              children: [
-                TextButton(
-                  onPressed: () {},
-                  child: const Text('Before directory'),
-                ),
-                const Expanded(child: directory),
-                TextButton(
-                  onPressed: () {},
-                  child: const Text('After directory'),
-                ),
-              ],
-            )
-          : directory,
-    );
-    return Localizations.override(
-      context: context,
-      locale: locale,
-      child: body,
-    );
-  });
-  tester.view.physicalSize = size * tester.view.devicePixelRatio;
-  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpApp(
+    (context) {
+      const directory = YaruTheme(child: AllCategoriesPage());
+      return Directionality(
+        textDirection: direction,
+        child: surroundWithButtons
+            ? Column(
+                children: [
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text('Before directory'),
+                  ),
+                  const Expanded(child: directory),
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text('After directory'),
+                  ),
+                ],
+              )
+            : directory,
+      );
+    },
+    locale: locale,
+    viewport: size,
+  );
   await tester.pumpAndSettle();
 }
 

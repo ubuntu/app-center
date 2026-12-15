@@ -30,15 +30,26 @@ class CategoryCard extends StatefulWidget {
   }
 
   static double _lineHeight(BuildContext context, TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(style: _effectiveStyle(context, style)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
+    final painter = _textPainter(context, style);
     final height = painter.preferredLineHeight.ceilToDouble();
     painter.dispose();
     return height;
   }
+
+  static TextPainter _textPainter(
+    BuildContext context,
+    TextStyle? style, {
+    String? text,
+    int? maxLines,
+    String? ellipsis,
+  }) => TextPainter(
+    text: TextSpan(text: text, style: _effectiveStyle(context, style)),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+    maxLines: maxLines,
+    ellipsis: ellipsis,
+  );
 
   static TextStyle _effectiveStyle(BuildContext context, TextStyle? style) {
     var effectiveStyle = style == null || style.inherit
@@ -58,10 +69,17 @@ class CategoryCard extends StatefulWidget {
 
 class _CategoryCardState extends State<CategoryCard> {
   final _tooltipKey = GlobalKey<TooltipState>();
+  final _cardKey = GlobalKey();
 
   void _onFocusChange(bool focused) {
     if (focused) {
-      _tooltipKey.currentState?.ensureTooltipVisible();
+      // Let the previously focused card finish dismissing its tooltip first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final cardContext = _cardKey.currentContext;
+        if (cardContext != null && Focus.of(cardContext).hasFocus) {
+          _tooltipKey.currentState?.ensureTooltipVisible();
+        }
+      });
     } else if (_tooltipKey.currentState != null) {
       Tooltip.dismissAllToolTips();
     }
@@ -72,23 +90,35 @@ class _CategoryCardState extends State<CategoryCard> {
       0.0,
       cardWidth - 2 * (kCardMargin + kCardSpacing) - kIconSize - kCardSpacing,
     );
-    final painter = TextPainter(
-      text: TextSpan(
-        text: name,
-        style: CategoryCard._effectiveStyle(
-          context,
-          Theme.of(context).textTheme.titleMedium,
-        ),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
+    final painter = CategoryCard._textPainter(
+      context,
+      Theme.of(context).textTheme.titleMedium,
+      text: name,
       maxLines: CategoryCard._titleLines,
       ellipsis: '…',
     )..layout(maxWidth: titleWidth);
     final truncated = painter.didExceedMaxLines;
     painter.dispose();
     return truncated;
+  }
+
+  static Offset _positionTooltip(TooltipPositionContext context) {
+    // Anchor at the top edge. If there isn't room above, Flutter can place
+    // the tooltip over the title area instead of over the next row.
+    final cardTop = context.target.dy - context.targetSize.height / 2;
+    final position = positionDependentBox(
+      size: context.overlaySize,
+      childSize: context.tooltipSize,
+      target: Offset(context.target.dx, cardTop),
+      preferBelow: false,
+    );
+    return Offset(
+      position.dx,
+      math.min(
+        position.dy,
+        cardTop + context.targetSize.height - context.tooltipSize.height,
+      ),
+    );
   }
 
   @override
@@ -100,6 +130,9 @@ class _CategoryCardState extends State<CategoryCard> {
     final description = category.description(l10n);
 
     final card = MergeSemantics(
+      // Tooltip inserts its own wrappers only for a non-empty message.
+      // Preserve the banner (and its focus node) when those wrappers change.
+      key: _cardKey,
       child: Semantics(
         button: true,
         label: '$name. $description',
@@ -143,27 +176,32 @@ class _CategoryCardState extends State<CategoryCard> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!_isTitleTruncated(context, name, constraints.maxWidth)) {
-          return card;
-        }
-
+        final truncated = _isTitleTruncated(
+          context,
+          name,
+          constraints.maxWidth,
+        );
         return Focus(
           // Observe the banner's existing focus without adding a tab stop.
           canRequestFocus: false,
           includeSemantics: false,
-          onFocusChange: _onFocusChange,
+          onFocusChange: truncated ? _onFocusChange : null,
           child: Tooltip(
             key: _tooltipKey,
             // The card already exposes the full title. Also silence the
             // overlay's text so it doesn't create a second spoken label.
-            richMessage: WidgetSpan(
-              child: ExcludeSemantics(child: Text(name)),
-            ),
+            richMessage: truncated
+                ? WidgetSpan(
+                    // The surrounding tooltip paragraph scales its WidgetSpan.
+                    child: ExcludeSemantics(
+                      child: Text(name, textScaler: TextScaler.noScaling),
+                    ),
+                  )
+                : const TextSpan(),
             excludeFromSemantics: true,
             ignorePointer: true,
             triggerMode: TooltipTriggerMode.manual,
-            // Anchor to the card edge so the tooltip leaves its description visible.
-            verticalOffset: constraints.maxHeight / 2,
+            positionDelegate: _positionTooltip,
             child: card,
           ),
         );
