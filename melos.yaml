@@ -48,7 +48,7 @@ scripts:
       ! -path '*/l10n/*.dart' \
       ! -name '*.pb*.dart' \
       ! -path '*/.*/*' \
-      | xargs dart format --set-exit-if-changed
+      -exec dart format --set-exit-if-changed {} +
 
   # check formatting of the format:exclude files without rewriting them
   format:check: >
@@ -59,7 +59,7 @@ scripts:
       ! -path '*/l10n/*.dart' \
       ! -name '*.pb*.dart' \
       ! -path '*/.*/*' \
-      | xargs dart format --output=none --set-exit-if-changed
+      -exec dart format --output=none --set-exit-if-changed {} +
 
   # run build_runner to generate code in all packages
   generate: >
