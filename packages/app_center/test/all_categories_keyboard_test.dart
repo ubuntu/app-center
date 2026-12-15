@@ -74,6 +74,62 @@ void main() {
     );
   });
 
+  testWidgets(
+    'keyboard reaches the directory from Search and exits to Explore',
+    (
+      tester,
+    ) async {
+      registerMockService<GtkApplicationNotifier>(
+        createMockGtkApplicationNotifier(),
+      );
+      registerMockRatingsService();
+      registerMockSnapdService();
+      registerMockDriversService();
+      await tester.pumpApp((_) => const ProviderScope(child: StoreApp()));
+      await tester.pumpAndSettle();
+
+      final sidebar = find.byType(YaruMasterTile);
+      Finder destination(String name) => find.descendant(
+        of: sidebar,
+        matching: find.text(name),
+      );
+
+      final allCategories = destination(tester.l10n.snapCategoryAll);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await _press(tester, LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+
+      for (var i = 0; i < sidebar.evaluate().length; i++) {
+        if (Focus.of(tester.element(allCategories)).hasPrimaryFocus) break;
+        await _press(tester, LogicalKeyboardKey.tab, shift: true);
+      }
+      _expectFocused(allCategories, tester);
+      await _press(tester, LogicalKeyboardKey.enter);
+
+      final viewport = find.descendant(
+        of: find.byType(AllCategoriesPage),
+        matching: find.byType(Viewport),
+      );
+      final firstCard = _categoryLabel(tester, _categories.first);
+      for (var i = 0; i < sidebar.evaluate().length; i++) {
+        if (Focus.of(tester.element(firstCard)).hasPrimaryFocus) break;
+        await _press(tester, LogicalKeyboardKey.tab);
+      }
+      for (final category in _categories) {
+        _expectVisibleFocus(tester, category, tester.getRect(viewport));
+        await _press(tester, LogicalKeyboardKey.tab);
+      }
+      _expectFocused(destination(tester.l10n.explorePageLabel), tester);
+    },
+  );
+
   for (final direction in TextDirection.values) {
     testWidgets('native arrow traversal moves visible focus in $direction', (
       tester,
