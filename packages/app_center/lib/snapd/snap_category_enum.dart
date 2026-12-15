@@ -194,6 +194,37 @@ enum SnapCategoryEnum {
     _ => name,
   };
 
+  String description(AppLocalizations l10n) => switch (this) {
+    artAndDesign => l10n.snapCategoryArtAndDesignDescription,
+    booksAndReference => l10n.snapCategoryBooksAndReferenceDescription,
+    development => l10n.snapCategoryDevelopmentDescription,
+    devicesAndIot => l10n.snapCategoryDevicesAndIotDescription,
+    education => l10n.snapCategoryEducationDescription,
+    entertainment => l10n.snapCategoryEntertainmentDescription,
+    featured => l10n.snapCategoryFeaturedDescription,
+    finance => l10n.snapCategoryFinanceDescription,
+    games => l10n.snapCategoryGamesDescription,
+    healthAndFitness => l10n.snapCategoryHealthAndFitnessDescription,
+    musicAndAudio => l10n.snapCategoryMusicAndAudioDescription,
+    newsAndWeather => l10n.snapCategoryNewsAndWeatherDescription,
+    personalisation => l10n.snapCategoryPersonalisationDescription,
+    photoAndVideo => l10n.snapCategoryPhotoAndVideoDescription,
+    productivity => l10n.snapCategoryProductivityDescription,
+    science => l10n.snapCategoryScienceDescription,
+    security => l10n.snapCategorySecurityDescription,
+    serverAndCloud => l10n.snapCategoryServerAndCloudDescription,
+    social => l10n.snapCategorySocialDescription,
+    utilities => l10n.snapCategoryUtilitiesDescription,
+    gameDev ||
+    gameEmulators ||
+    gnomeGames ||
+    kdeGames ||
+    gameLaunchers ||
+    gameContentCreation ||
+    unknown ||
+    ubuntuDesktop => '',
+  };
+
   String slogan(AppLocalizations l10n) => switch (this) {
     artAndDesign => l10n.snapCategoryArtAndDesignSlogan,
     development => l10n.snapCategoryDevelopmentSlogan,

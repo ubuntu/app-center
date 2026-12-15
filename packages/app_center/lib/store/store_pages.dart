@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:app_center/about/about.dart';
 import 'package:app_center/addons/addons.dart';
+import 'package:app_center/categories/categories.dart';
 import 'package:app_center/explore/explore.dart';
 import 'package:app_center/games/games.dart';
 import 'package:app_center/l10n.dart';
@@ -60,6 +63,35 @@ class _NavigationTile extends StatelessWidget {
   }
 }
 
+class _NavigationDivider extends StatelessWidget {
+  const _NavigationDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = YaruMasterDetailTheme.of(context);
+    final listPadding = theme.listPadding ?? EdgeInsets.zero;
+    final direction = Directionality.of(context);
+    final insets = listPadding.resolve(direction);
+    // This is a standalone entry, so it inherits the list insets and spacing
+    // between entries, but none of YaruMasterTile's own padding or interaction.
+    final verticalInset = math.max(0.0, 8.0 - (theme.tileSpacing ?? 0));
+    return ExcludeSemantics(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: math.max(0, 16 - insets.left),
+          right: math.max(0, 16 - insets.right),
+        ),
+        child: Divider(
+          thickness: 1,
+          height: 1.0 + 2 * verticalInset,
+          indent: 0,
+          endIndent: 0,
+        ),
+      ),
+    );
+  }
+}
+
 final displayedCategories = [
   SnapCategoryEnum.featured,
   SnapCategoryEnum.productivity,
@@ -105,7 +137,21 @@ List<StorePage> buildStorePages() => [
     ),
   ),
   (
+    tileBuilder: (context, selected) => _NavigationTile(
+      leading: Icon(AllCategoriesPage.icon(selected)),
+      title: Text(AllCategoriesPage.label(context)),
+    ),
+    pageBuilder: (_, title) => YaruDetailPage(
+      appBar: title,
+      body: const AllCategoriesPage(),
+    ),
+  ),
+  (
     tileBuilder: (context, selected) => const Spacer(),
+    pageBuilder: (_, title) => const SizedBox.shrink(),
+  ),
+  (
+    tileBuilder: (context, selected) => const _NavigationDivider(),
     pageBuilder: (_, title) => const SizedBox.shrink(),
   ),
   (
