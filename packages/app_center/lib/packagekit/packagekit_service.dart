@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' as io;
 
 import 'package:app_center/packagekit/logger.dart';
+import 'package:app_center/system_kind/system_kind_model.dart';
 import 'package:collection/collection.dart';
 import 'package:dbus/dbus.dart';
 import 'package:file/file.dart';
@@ -53,6 +54,13 @@ class PackageKitTransactionError implements Exception {
 /// the polkit dialog). Callers should treat this as a no-op, not an error.
 class PackageKitTransactionCancelled extends PackageKitTransactionError {
   PackageKitTransactionCancelled(super.message);
+}
+
+/// Thrown when a transaction is requested on a system without PackageKit,
+/// such as Core Desktop.
+class PackageKitUnavailableException implements Exception {
+  @override
+  String toString() => 'PackageKitUnavailableException';
 }
 
 /* PackageKit reports a dismissed polkit dialog as ErrorCode(notAuthorized)
@@ -168,6 +176,7 @@ class PackageKitService {
     @visibleForTesting this._documentsPortal,
     @visibleForTesting FileSystem? fs,
     @visibleForTesting this._runtimeDir,
+    this._systemKind = SystemKind.classic,
   }) : _client = client ?? getService<PackageKitClient>(),
        _dbus = dbus ?? DBusClient.system(),
        _fs = fs ?? const LocalFileSystem() {
@@ -178,6 +187,7 @@ class PackageKitService {
     });
   }
 
+  final SystemKind _systemKind;
   final PackageKitClient _client;
   final DBusClient _dbus;
   final XdgDocumentsPortal? _documentsPortal;
@@ -278,8 +288,10 @@ class PackageKitService {
   /// the daemon is inactive.
   /// See https://github.com/ubuntu/app-center/issues/1215
   /// and https://forum.snapcraft.io/t/apparmor-denial-in-new-snap-store-despite-connected-packagekit-control-interface/35290
+  /// On Core Desktop, PackageKit has no slot, so it is never activated and
+  /// stays unavailable.
   Future<void> activateService() {
-    if (_isAvailable) return Future.value();
+    if (_isAvailable || _systemKind == SystemKind.core) return Future.value();
     // Concurrent callers share one activation.
     return _activation ??= _activate().whenComplete(() => _activation = null);
   }
@@ -323,6 +335,7 @@ class PackageKitService {
     _MutationSpec? mutation,
     bool publishErrors = true,
   }) async {
+    if (_systemKind == SystemKind.core) throw PackageKitUnavailableException();
     await activateService();
     final transaction = await _client.createTransaction();
     final id = _nextId++;

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app_center/appstream/appstream.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
@@ -75,6 +76,16 @@ void main() {
     expect(service.initialized, isFalse);
     await service.init();
     verify(pool.load()).called(1);
+    expect(service.cacheSize, 0);
+    expect(service.initialized, isTrue);
+  });
+
+  test('never loads metadata on core', () async {
+    service = AppstreamService(pool: pool, systemKind: SystemKind.core);
+
+    await service.init();
+
+    verifyNever(pool.load());
     expect(service.cacheSize, 0);
     expect(service.initialized, isTrue);
   });

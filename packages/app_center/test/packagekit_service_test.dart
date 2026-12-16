@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' as io;
 
 import 'package:app_center/packagekit/packagekit_service.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:dbus/dbus.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
@@ -106,6 +107,47 @@ void main() {
 
       expect(packageKit.isAvailable, isFalse);
       verifyNever(client.connect());
+    });
+
+    test('never activated on core', () async {
+      final dbus = createMockDbusClient();
+      final client = createMockPackageKitClient();
+      final packageKit = PackageKitService(
+        dbus: dbus,
+        client: client,
+        fs: MemoryFileSystem.test(),
+        systemKind: SystemKind.core,
+      );
+
+      await packageKit.activateService();
+
+      expect(packageKit.isAvailable, isFalse);
+      verifyNever(
+        dbus.callMethod(
+          path: anyNamed('path'),
+          destination: anyNamed('destination'),
+          name: anyNamed('name'),
+          interface: anyNamed('interface'),
+          values: anyNamed('values'),
+        ),
+      );
+      verifyNever(client.connect());
+    });
+
+    test('creates no transactions on core', () async {
+      final client = createMockPackageKitClient();
+      final packageKit = PackageKitService(
+        dbus: createMockDbusClient(),
+        client: client,
+        fs: MemoryFileSystem.test(),
+        systemKind: SystemKind.core,
+      );
+
+      await expectLater(
+        packageKit.getUpdates(),
+        throwsA(isA<PackageKitUnavailableException>()),
+      );
+      verifyNever(client.createTransaction());
     });
 
     test('service not installed', () async {
