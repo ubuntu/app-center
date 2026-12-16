@@ -1,5 +1,6 @@
 import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:snapd/snapd.dart';
@@ -61,6 +62,20 @@ abstract class SnapData extends AppMetadata with _$SnapData {
   bool get hasGallery =>
       storeSnap != null && storeSnap!.screenshotUrls.isNotEmpty;
   Map<String, SnapChannel>? get availableChannels => storeSnap?.channels;
+
+  /// The [availableChannels] that can be installed on [systemKind].
+  Map<String, SnapChannel>? installableChannels(SystemKind systemKind) =>
+      availableChannels == null
+      ? null
+      : {
+          for (final MapEntry(key: name, value: channel)
+              in availableChannels!.entries)
+            if (channel.isInstallableOn(systemKind)) name: channel,
+        };
+
+  /// Whether the [selectedChannel] can be installed on [systemKind].
+  bool canInstallSelectedChannel(SystemKind systemKind) =>
+      channelInfo?.isInstallableOn(systemKind) ?? true;
 
   /// Returns true if the snap can be reverted to a previous version.
   /// Only true when an older local revision exists.

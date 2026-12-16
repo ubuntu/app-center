@@ -7,6 +7,7 @@ import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:app_center/providers/uninstall_check_provider.dart';
 import 'package:app_center/ratings/ratings_model.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -93,6 +94,7 @@ class AppDetailsModel extends _$AppDetailsModel {
         acknowledgedIssues: last?.acknowledgedIssues ?? const {},
         checkingUninstall: checkingUninstall,
         identityPending: identityPending,
+        systemKind: ref.watch(systemKindProvider),
       ),
     );
     return AsyncData(composition.state);

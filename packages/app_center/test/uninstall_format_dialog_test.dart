@@ -5,6 +5,7 @@ import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,10 @@ void main() {
 
   late FakePackageDetailsBackend backend;
 
-  setUp(() => backend = FakePackageDetailsBackend());
+  setUp(() {
+    backend = FakePackageDetailsBackend();
+    registerMockSystemKind(SystemKind.classic);
+  });
 
   Future<void> pumpDialog(
     WidgetTester tester, {

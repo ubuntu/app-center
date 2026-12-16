@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
+import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/unified_app_page.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
@@ -522,4 +523,38 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  // latest/stable is strict and latest/beta is classic; the first is default.
+  for (final (kind, channels, enabled) in [
+    (SystemKind.core, ['latest/beta'], false),
+    (SystemKind.core, ['latest/beta', 'latest/stable'], false),
+    (SystemKind.core, ['latest/stable', 'latest/beta'], true),
+    (SystemKind.classic, ['latest/beta'], true),
+    (SystemKind.classic, ['latest/beta', 'latest/stable'], true),
+  ]) {
+    testWidgets(
+      'install from $channels on ${kind.name} is '
+      '${enabled ? 'enabled' : 'disabled'}',
+      (tester) async {
+        await pumpPage(
+          tester,
+          snap: createSourceSnapshot(testSnapKey, channels: channels),
+          systemKind: kind,
+        );
+        await finishLookup(tester);
+
+        final install = tester.widget<YaruSplitButton>(
+          find.ancestor(
+            of: find.text(tester.l10n.snapActionInstallLabel),
+            matching: find.byType(YaruSplitButton),
+          ),
+        );
+        expect(install.onPressed != null, enabled);
+        expect(
+          find.text(AppConfinement.classic.localize(tester.l10n)),
+          channels.first == 'latest/beta' ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
 }

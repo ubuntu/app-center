@@ -5,7 +5,9 @@ import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/package_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/active_change_content.dart';
+import 'package:app_center/widgets/channel_dropdown.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +24,10 @@ void main() {
 
   late FakePackageDetailsBackend backend;
 
-  setUp(() => backend = FakePackageDetailsBackend());
+  setUp(() {
+    backend = FakePackageDetailsBackend();
+    registerMockSystemKind(SystemKind.classic);
+  });
 
   Future<void> pumpDialog(
     WidgetTester tester, {
@@ -349,5 +354,90 @@ void main() {
     expect(key, testSnapKey);
     expect(command.kind, OperationKind.switchChannel);
     expect(command.targetId, 'latest/beta');
+  });
+
+  group('classic confinement', () {
+    // latest/stable is strict and latest/beta is classic; the first is default.
+    Future<void> pumpSnapOnly(WidgetTester tester, List<String> channels) =>
+        pumpDialog(
+          tester,
+          snap: createSourceSnapshot(testSnapKey, channels: channels),
+          deb: createSourceSnapshot(testDebKey),
+          hasDeb: false,
+        );
+
+    bool installEnabled(WidgetTester tester) =>
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(
+                OutlinedButton,
+                tester.l10n.snapActionInstallLabel,
+              ),
+            )
+            .onPressed !=
+        null;
+
+    Finder menuItem(String channel) => find.descendant(
+      of: find.byType(MenuItemButton),
+      matching: find.text(channel),
+    );
+
+    testWidgets('all-classic snap has no channel to pick on core', (
+      tester,
+    ) async {
+      registerMockSystemKind(SystemKind.core);
+      await pumpSnapOnly(tester, ['latest/beta']);
+
+      expect(find.byType(ChannelDropdown), findsNothing);
+      expect(installEnabled(tester), isFalse);
+    });
+
+    testWidgets('strict snap lists only strict channels on core', (
+      tester,
+    ) async {
+      registerMockSystemKind(SystemKind.core);
+      await pumpSnapOnly(tester, ['latest/stable', 'latest/beta']);
+
+      expect(find.byType(ChannelDropdown), findsNothing);
+      expect(find.text('latest/stable'), findsOneWidget);
+      expect(installEnabled(tester), isTrue);
+    });
+
+    testWidgets('mixed snap installs from its strict channel on core', (
+      tester,
+    ) async {
+      registerMockSystemKind(SystemKind.core);
+      await pumpSnapOnly(tester, ['latest/beta', 'latest/stable']);
+      expect(installEnabled(tester), isFalse);
+
+      await tester.tap(find.byType(ChannelDropdown));
+      await tester.pumpAndSettle();
+      expect(menuItem('latest/beta'), findsNothing);
+      await tester.tap(menuItem('latest/stable'));
+      await tester.pumpAndSettle();
+      expect(installEnabled(tester), isTrue);
+
+      final install = find.widgetWithText(
+        OutlinedButton,
+        tester.l10n.snapActionInstallLabel,
+      );
+      await tester.ensureVisible(install);
+      await tester.tap(install);
+      await tester.pump();
+      final (key, command) = backend.executed.single;
+      expect(key, testSnapKey);
+      expect(command.targetId, 'latest/stable');
+    });
+
+    testWidgets('mixed snap lists every channel on classic', (tester) async {
+      registerMockSystemKind(SystemKind.classic);
+      await pumpSnapOnly(tester, ['latest/beta', 'latest/stable']);
+      expect(installEnabled(tester), isTrue);
+
+      await tester.tap(find.byType(ChannelDropdown));
+      await tester.pumpAndSettle();
+      expect(menuItem('latest/beta'), findsOneWidget);
+      expect(menuItem('latest/stable'), findsOneWidget);
+    });
   });
 }

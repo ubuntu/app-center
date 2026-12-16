@@ -69,6 +69,7 @@ enum DisabledReason {
   targetUnavailable,
   installStateUnknown,
   otherFormatInstalled,
+  classicConfinement,
 }
 
 enum OperationKind { install, update, switchChannel, remove }

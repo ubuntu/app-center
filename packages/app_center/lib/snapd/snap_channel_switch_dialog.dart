@@ -2,6 +2,7 @@ import 'package:app_center/constants.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,12 +73,16 @@ class _SwitchChannelButton extends ConsumerWidget {
                 snapData.selectedChannel !=
                     snapData.localSnap!.trackingChannel));
     final snapViewModel = ref.watch(snapModelProvider(snapData.name).notifier);
+    final canInstall = snapData.canInstallSelectedChannel(
+      ref.watch(systemKindProvider),
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         YaruSplitButton.outlined(
-          onPressed: hasChangedChannel && snapData.activeChangeId == null
+          onPressed:
+              hasChangedChannel && snapData.activeChangeId == null && canInstall
               ? () {
                   if (isInstalled) {
                     snapViewModel.refresh();
@@ -125,6 +130,9 @@ class _ChannelDropdown extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final channelText =
         '${snapData.selectedChannel} ${snapData.availableChannels![snapData.selectedChannel]!.version}';
+    final channels = snapData.installableChannels(
+      ref.watch(systemKindProvider),
+    )!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -137,25 +145,16 @@ class _ChannelDropdown extends ConsumerWidget {
         SizedBox(
           width: _kChannelDropdownWidth,
           child: MenuButtonBuilder(
-            entries:
-                snapData.availableChannels!.entries
-                    .map(
-                      (channelEntry) => MenuButtonEntry(
-                        value: channelEntry.key,
-                        child: _ChannelDropdownEntry(
-                          channelEntry: channelEntry,
-                        ),
-                      ),
-                    )
-                    .fold(
-                      <MenuButtonEntry<String>>[],
-                      (p, e) => [
-                        ...p,
-                        e,
-                        const MenuButtonEntry(value: '', isDivider: true),
-                      ],
-                    )
-                  ..removeLast(),
+            entries: [
+              for (final (index, channelEntry) in channels.entries.indexed) ...[
+                if (index > 0)
+                  const MenuButtonEntry(value: '', isDivider: true),
+                MenuButtonEntry(
+                  value: channelEntry.key,
+                  child: _ChannelDropdownEntry(channelEntry: channelEntry),
+                ),
+              ],
+            ],
             itemBuilder: (context, value, child) => Text(value),
             selected: snapData.selectedChannel,
             onSelected: (value) => ref

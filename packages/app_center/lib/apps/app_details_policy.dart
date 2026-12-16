@@ -1,8 +1,10 @@
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_state.dart';
+import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/package_operation_coordinator.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +17,7 @@ class AppDetailsPolicyInput {
     this.acknowledgedIssues = const {},
     this.checkingUninstall = false,
     this.identityPending = false,
+    this.systemKind = SystemKind.classic,
   });
 
   final ResolvedAppIdentity identity;
@@ -27,6 +30,7 @@ class AppDetailsPolicyInput {
   final bool checkingUninstall;
   // Counterpart sources are not known yet.
   final bool identityPending;
+  final SystemKind systemKind;
 }
 
 /// The composed page state; bindings and issues travel inside [state].
@@ -83,6 +87,11 @@ class _Composer {
   }
 
   bool get _busy => ownedActive != null || _observed != null;
+
+  // Core Desktop can't install classic confinement.
+  bool _installable(PackageRelease? candidate) =>
+      input.systemKind != SystemKind.core ||
+      candidate?.confinement != AppConfinement.classic;
 
   bool _isOtherFormatInstalled(SourceKey key) => keys.any(
     (other) => other != key && _installState(other) == InstallState.installed,
@@ -370,6 +379,7 @@ class _Composer {
           InstallState.notInstalled when _isOtherFormatInstalled(key) =>
             DisabledReason.otherFormatInstalled,
           _ when candidate == null => DisabledReason.targetUnavailable,
+          _ when !_installable(candidate) => DisabledReason.classicConfinement,
           _ => null,
         },
       ),
@@ -482,21 +492,22 @@ class _Composer {
           format: key.format,
           options: [
             for (final target in snapshot.targets)
-              TargetOption(
-                label: target.label,
-                isInstalled: target.isInstalled,
-                version: FieldState.fromNullable(target.candidate?.version),
-                size:
-                    target.candidate?.size ??
-                    FieldState<ByteSize>.unavailable(),
-                releaseDate:
-                    target.candidate?.releaseDate ??
-                    FieldState<DateTime>.unavailable(),
-                confinement: target.candidate?.confinement,
-                action: target.isInstalled
-                    ? _uninstall(key, snapshot)
-                    : _install(key, snapshot, target),
-              ),
+              if (_installable(target.candidate))
+                TargetOption(
+                  label: target.label,
+                  isInstalled: target.isInstalled,
+                  version: FieldState.fromNullable(target.candidate?.version),
+                  size:
+                      target.candidate?.size ??
+                      FieldState<ByteSize>.unavailable(),
+                  releaseDate:
+                      target.candidate?.releaseDate ??
+                      FieldState<DateTime>.unavailable(),
+                  confinement: target.candidate?.confinement,
+                  action: target.isInstalled
+                      ? _uninstall(key, snapshot)
+                      : _install(key, snapshot, target),
+                ),
           ],
         ),
   ];
