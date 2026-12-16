@@ -20,7 +20,10 @@ Future<SystemKind> detectSystemKind({
     final info = await snapd.systemInfo();
     // snapd.dart defaults a missing `on-classic` to false. snapd always sends
     // the field, and a garbled reply already fails on the required `refresh`.
-    // Making `onClassic` nullable in snapd.dart would make this check exact.
+    // TODO: remove this workaround once canonical/snapd.dart#157 (nullable
+    // `onClassic`) is merged and released: bump `snapd` to ^0.8.0, use
+    // `info.onClassic == false ? SystemKind.core : SystemKind.classic` and add
+    // a test for a missing `on-classic`.
     return info.onClassic ? SystemKind.classic : SystemKind.core;
   } on Object catch (e, s) {
     _log.error('Could not detect the system kind, assuming classic', e, s);
