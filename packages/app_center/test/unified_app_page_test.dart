@@ -173,6 +173,35 @@ void main() {
     expect(find.text(tester.l10n.appDetailsInstalledSizeLabel), findsNothing);
   });
 
+  testWidgets('shows the package name and format in the additional info', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await finishLookup(tester);
+
+    expect(find.text(tester.l10n.appDetailsPackageNameLabel), findsOneWidget);
+    expect(find.text('testsnap'), findsOneWidget);
+    expect(find.text(tester.l10n.appDetailsPackageFormatLabel), findsOneWidget);
+    expect(
+      find.text(tester.l10n.managePagePackageTypeSnap),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows the deb package name and format in the additional info', (
+    tester,
+  ) async {
+    await pumpPage(tester, debEntry: true);
+    await finishLookup(tester, snap: false, deb: true);
+
+    expect(find.text(tester.l10n.appDetailsPackageNameLabel), findsOneWidget);
+    expect(find.text('test-app'), findsOneWidget);
+    expect(
+      find.text(tester.l10n.managePagePackageTypeDeb),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('asks which format to uninstall when several are installed', (
     tester,
   ) async {
