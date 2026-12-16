@@ -2,19 +2,25 @@ import 'dart:io';
 
 import 'package:app_center/snapd/cache_file.dart';
 import 'package:app_center/snapd/snapd_cache.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:file/memory.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:snapd/snapd.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 import 'snapd_cache_test.mocks.dart';
+import 'test_utils.dart' show registerMockSystemKind;
 
 @GenerateMocks([SnapdClient])
 class TestSnapdCache extends MockSnapdClient with SnapdCache {}
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
+  tearDown(resetAllServices);
+
   test('path', () {
     final cacheHome =
         Platform.environment['XDG_CACHE_HOME'] ??
@@ -276,6 +282,96 @@ void main() {
       );
       verify(snapd.find(name: 'foo')).called(1);
       verify(snapd.find(name: 'bar')).called(1);
+    });
+  });
+
+  group('classic-confinement snaps', () {
+    final classicSnap = storeSnap2.copyWith(
+      confinement: SnapConfinement.classic,
+    );
+
+    void writeCachedSnap(MemoryFileSystem fs, String name, Snap snap) {
+      fs.file('$cachePath/snap-$name.smc')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(snap.encodeCache(const StandardMessageCodec()));
+    }
+
+    test('core leaves out fresh classic snaps', () async {
+      registerMockSystemKind(SystemKind.core);
+      final fs = MemoryFileSystem();
+
+      final snapd = TestSnapdCache();
+      when(snapd.find(name: 'foo')).thenAnswer((_) async => [storeSnap]);
+      when(snapd.find(name: 'bar')).thenAnswer((_) async => [classicSnap]);
+
+      await expectLater(
+        snapd.getStoreSnaps(['foo', 'bar'], fileSystem: fs),
+        emitsInOrder([
+          [],
+          [storeSnap],
+          emitsDone,
+        ]),
+      );
+    });
+
+    test('core leaves out cached classic snaps', () async {
+      registerMockSystemKind(SystemKind.core);
+      final fs = MemoryFileSystem();
+      writeCachedSnap(fs, 'foo', storeSnap);
+      writeCachedSnap(fs, 'bar', classicSnap);
+
+      final snapd = TestSnapdCache();
+
+      await expectLater(
+        snapd.getStoreSnaps(['foo', 'bar'], fileSystem: fs),
+        emitsInOrder([
+          [storeSnap],
+          [storeSnap],
+          emitsDone,
+        ]),
+      );
+      verifyNever(snapd.find(name: anyNamed('name')));
+    });
+
+    test('core skips a name snapd leaves out', () async {
+      registerMockSystemKind(SystemKind.core);
+      final fs = MemoryFileSystem();
+
+      final snapd = TestSnapdCache();
+      when(snapd.find(name: 'foo')).thenAnswer((_) async => [storeSnap]);
+      when(snapd.find(name: 'bar')).thenAnswer((_) async => []);
+
+      await expectLater(
+        snapd.getStoreSnaps(['foo', 'bar'], fileSystem: fs),
+        emitsInOrder([
+          [],
+          [storeSnap],
+          emitsDone,
+        ]),
+      );
+    });
+
+    test('classic keeps fresh and cached classic snaps', () async {
+      registerMockSystemKind(SystemKind.classic);
+      final fs = MemoryFileSystem();
+      writeCachedSnap(fs, 'bar', classicSnap);
+
+      final snapd = TestSnapdCache();
+      when(snapd.find(name: 'foo')).thenAnswer(
+        (_) async => [storeSnap.copyWith(confinement: SnapConfinement.classic)],
+      );
+
+      await expectLater(
+        snapd.getStoreSnaps(['foo', 'bar'], fileSystem: fs),
+        emitsInOrder([
+          [classicSnap],
+          [
+            storeSnap.copyWith(confinement: SnapConfinement.classic),
+            classicSnap,
+          ],
+          emitsDone,
+        ]),
+      );
     });
   });
 

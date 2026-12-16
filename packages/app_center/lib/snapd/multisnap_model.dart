@@ -41,15 +41,13 @@ class MultiSnapModel extends ChangeNotifier {
     _storeSnapSubscription = snapd
         .getStoreSnaps(category.featuredSnapNames!)
         .listen((snaps) {
-          categorySnaps.addAll(snaps);
+          categorySnaps = snaps;
           if (!storeSnapCompleter.isCompleted) storeSnapCompleter.complete();
           notifyListeners();
         });
 
     _state = await AsyncValue.guard(() async {
-      if (categorySnaps.length != category.featuredSnapNames!.length) {
-        await storeSnapCompleter.future;
-      }
+      await storeSnapCompleter.future;
       notifyListeners();
     });
   }
@@ -79,11 +77,9 @@ class MultiSnapModel extends ChangeNotifier {
     await snapd.abortChange(activeChangeId!);
   }
 
+  /// Installs the featured snaps that loaded. On Core Desktop, this leaves out
+  /// Classic-confinement snaps.
   Future<void> installAll() {
-    assert(
-      categorySnaps.length == category.featuredSnapNames!.length,
-      'install() should not be called before the store snaps are available',
-    );
     return _snapAction(() => _installAllSnaps(categorySnaps));
   }
 

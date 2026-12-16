@@ -1,5 +1,6 @@
 import 'package:app_center/ratings/ratings_service.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -33,6 +34,7 @@ class RatedCategoryModel extends _$RatedCategoryModel {
     CategoryList categories,
     int numberOfSnaps,
   ) async {
+    final hideClassic = ref.watch(systemKindProvider) == SystemKind.core;
     final snaps = <Snap>[];
 
     for (final category in categories.list) {
@@ -41,7 +43,9 @@ class RatedCategoryModel extends _$RatedCategoryModel {
         final snap = (await _snapd.find(
           name: chart[i].rating.snapName,
         )).singleOrNull;
-        if (snap != null && snap.screenshotUrls.isNotEmpty) {
+        if (snap != null &&
+            snap.screenshotUrls.isNotEmpty &&
+            !(hideClassic && snap.confinement == SnapConfinement.classic)) {
           snaps.add(snap);
         }
       }
