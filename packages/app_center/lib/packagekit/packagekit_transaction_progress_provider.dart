@@ -106,9 +106,12 @@ class PackageKitTransactionProgress extends _$PackageKitTransactionProgress {
 bool packageKitTransactionCancellable(Ref ref, int? transactionId) {
   if (transactionId == null) return true;
   final packageKit = getService<PackageKitService>();
+  final cancellable = packageKit.canCancel(transactionId);
+  // Progress updates arrive far more often than this value changes.
   final subscription = packageKit.mutationEvents
       .where((m) => m.transactionId == transactionId)
+      .where((m) => m.cancellable != cancellable)
       .listen((_) => ref.invalidateSelf());
   ref.onDispose(subscription.cancel);
-  return packageKit.canCancel(transactionId);
+  return cancellable;
 }
