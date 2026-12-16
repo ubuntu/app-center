@@ -8,6 +8,7 @@ import 'package:app_center/mapping/unified_app_identity.dart';
 import 'package:app_center/snapd/seen_snaps_model.dart';
 import 'package:app_center/snapd/snap_data.dart';
 import 'package:app_center/snapd/snapd_service.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -139,22 +140,36 @@ class AppDetailsIdentityResolver {
   });
 
   final PackageFormatAdapter _snapAdapter;
-  final PackageFormatAdapter _debAdapter;
+  // Null when debs don't exist on the system, so identities are snap-only.
+  final PackageFormatAdapter? _debAdapter;
   final PackageMappingService _mappingService;
 
   Future<ResolvedAppIdentity> resolve(AppDetailsEntry entry) async {
     if (!entry.isValid) throw InvalidAppDetailsEntry(entry);
 
+    final debAdapter = _debAdapter;
     return entry.when(
-      identity: (identity) async => ResolvedAppIdentity(identity: identity),
+      identity: (identity) async {
+        if (debAdapter != null) return ResolvedAppIdentity(identity: identity);
+        final sources = identity.sources
+            .where((source) => source.format != PackageFormat.deb)
+            .toList();
+        if (sources.isEmpty) throw AppNotFound(entry);
+        return ResolvedAppIdentity(
+          identity: identity.copyWith(sources: sources),
+        );
+      },
       snap: (name) => _resolve(
         _snapSource(name),
         () => _snapAdapter.findByPackageName(name),
       ),
-      debComponent: (id) => _resolve(
-        _debSource(id),
-        () => _debAdapter.findByCommonId(id),
-      ),
+      debComponent: (id) {
+        if (debAdapter == null) throw AppNotFound(entry);
+        return _resolve(
+          _debSource(id),
+          () => debAdapter.findByCommonId(id),
+        );
+      },
     );
   }
 
@@ -221,11 +236,15 @@ AppDetailsIdentityResolver appDetailsIdentityResolver(Ref ref) {
     snapd: getService<SnapdService>(),
     seenByName: (name) => ref.read(seenSnapsModelProvider).byName[name],
   );
-  final debAdapter = getService<DebPackageAdapter>();
+  final debAdapter = ref.watch(systemKindProvider) == SystemKind.core
+      ? null
+      : getService<DebPackageAdapter>();
   return AppDetailsIdentityResolver(
     snapAdapter: snapAdapter,
     debAdapter: debAdapter,
-    mappingService: PackageMappingService(adapters: [debAdapter, snapAdapter]),
+    mappingService: PackageMappingService(
+      adapters: [?debAdapter, snapAdapter],
+    ),
   );
 }
 

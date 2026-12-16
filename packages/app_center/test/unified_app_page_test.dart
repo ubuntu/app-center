@@ -8,6 +8,7 @@ import 'package:app_center/apps/unified_app_page.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -51,8 +52,10 @@ void main() {
     PackageSourceSnapshot? deb,
     bool debEntry = false,
     Widget Function(Widget child)? wrap,
+    SystemKind systemKind = SystemKind.classic,
   }) async {
     final entry = debEntry ? _debEntry : _entry;
+    registerMockSystemKind(systemKind);
     lookup = Completer();
     final backend = FakePackageDetailsBackend();
     final container = createContainer(
@@ -141,6 +144,20 @@ void main() {
     await finishLookup(tester, snap: true, deb: true);
 
     expect(find.byIcon(YaruIcons.view_more), findsOneWidget);
+  });
+
+  testWidgets('offers no package format choice on core', (tester) async {
+    await pumpPage(tester, systemKind: SystemKind.core);
+    await finishLookup(tester);
+
+    expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
+    expect(find.byIcon(YaruIcons.view_more), findsNothing);
+    expect(
+      find.text(tester.l10n.appDetailsChoosePackageFormatAction),
+      findsNothing,
+    );
+    expect(find.text(tester.l10n.appDetailsPackageFormatLabel), findsOneWidget);
+    expect(find.text(tester.l10n.managePagePackageTypeSnap), findsOneWidget);
   });
 
   testWidgets('hides a running change until decided', (tester) async {

@@ -16,6 +16,7 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/ratings/ratings_l10n.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
 import 'package:app_center/widgets/shimmer_placeholder.dart';
 import 'package:app_center/widgets/widgets.dart';
@@ -282,7 +283,8 @@ class _ActionBar extends ConsumerWidget {
                     : null,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
-            if (state.formats.length > 1)
+            if (state.formats.length > 1 &&
+                ref.watch(systemKindProvider) != SystemKind.core)
               YaruPopupMenuButton<void>(
                 showArrow: false,
                 semanticLabel: l10n.appMoreActionsSemanticLabel,
