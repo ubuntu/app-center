@@ -55,6 +55,7 @@ DebData _data({
   PackageKitPackageId? updatePackageId,
   int? activeTransactionId,
   DebTransactionKind? activeTransactionKind,
+  bool isPreparing = false,
   bool withPackage = true,
 }) {
   final subscription = const Stream<PackageKitServiceError>.empty().listen(
@@ -77,6 +78,7 @@ DebData _data({
     details: PackageKitDetailsEvent(packageId: _installedId, size: 40),
     activeTransactionId: activeTransactionId,
     activeTransactionKind: activeTransactionKind,
+    isPreparing: isPreparing,
   );
 }
 
@@ -185,6 +187,31 @@ void main() {
       expect(operation.kind, OperationKind.install);
       expect(operation.targetId, 'test-app');
       expect(operation.progress, 0.4);
+      expect(operation.cancellable, isTrue);
+    });
+
+    test('preparing action is cancellable without progress', () {
+      final snapshot = debSnapshotFromData(
+        _data(
+          updatePackageId: _updateId,
+          activeTransactionKind: DebTransactionKind.remove,
+          isPreparing: true,
+        ),
+        mutations: const [
+          PackageKitMutation(
+            transactionId: 3,
+            kind: PackageKitMutationKind.update,
+            packageIds: [_updateId],
+            percentage: 60,
+          ),
+        ],
+      );
+      final operation = snapshot.activeOperation!;
+      // The requested action, even though an update is available.
+      expect(operation.kind, OperationKind.remove);
+      expect(operation.targetId, 'test-app');
+      // Progress of a mutation started elsewhere isn't ours.
+      expect(operation.progress, isNull);
       expect(operation.cancellable, isTrue);
     });
 
@@ -527,6 +554,35 @@ void main() {
           verify(errors.add(captureAny)).captured.single
               as PackageKitServiceError;
       expect(reported.details, contains('broken'));
+    });
+
+    test('the trust check can be cancelled', () async {
+      final container = setUpServices(info: PackageKitInfo.available);
+      final packageKit =
+          getService<PackageKitService>() as MockPackageKitService;
+      final check = Completer<bool>();
+      when(packageKit.isTrusted(any)).thenAnswer((_) => check.future);
+      final snapshot = backend.snapshot(testDebKey);
+      container.listen(snapshot, (_, _) {});
+      await container.read(debModelProvider(testDebKey.id).future);
+
+      final install = execute(container, OperationKind.install);
+      await settle();
+      final operation = container.read(snapshot).value!.activeOperation!;
+      expect(operation.kind, OperationKind.install);
+      expect(operation.progress, isNull);
+      expect(operation.cancellable, isTrue);
+
+      // The cancel doesn't wait for the trust check to return.
+      await backend.cancel(container.read(_refProvider), testDebKey);
+      expect(await install, OperationOutcome.cancelled);
+      expect(container.read(snapshot).value!.activeOperation, isNull);
+
+      check.complete(true);
+      await settle();
+      verifyNever(
+        packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
+      );
     });
 
     test('channel switch is not supported', () async {

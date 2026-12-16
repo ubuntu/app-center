@@ -76,9 +76,9 @@ abstract class DebData extends AppMetadata with _$DebData {
 class DebModel extends _$DebModel {
   final packageKit = getService<PackageKitService>();
 
-  /// Identifies the running action, so that a cancel during the trust check
-  /// (before there is a transaction to cancel) can stop it from starting.
-  int _actionToken = 0;
+  /// Completed by a cancel during the trust check (before there is a
+  /// transaction to cancel), so the running action stops without starting.
+  Completer<void>? _cancelPreparing;
 
   @override
   Future<DebData> build(String id) async {
@@ -157,8 +157,10 @@ class DebModel extends _$DebModel {
 
   Future<void> cancelTransaction() async {
     if (state.value?.isPreparing ?? false) {
-      _actionToken++;
-      state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+      _cancelPreparing?.complete();
+      state = AsyncValue.data(
+        state.value!.copyWith(isPreparing: false, activeTransactionKind: null),
+      );
       return;
     }
     if (state.value?.activeTransactionId == null) return;
@@ -231,24 +233,38 @@ class DebModel extends _$DebModel {
     if (current.isPreparing || current.activeTransactionId != null) {
       return PackageKitMutationOutcome.cancelled;
     }
-    final token = ++_actionToken;
-    bool cancelled() => token != _actionToken;
-    state = AsyncValue.data(current.copyWith(isPreparing: true));
+    final cancel = _cancelPreparing = Completer<void>();
+    bool cancelled() => cancel.isCompleted;
+    state = AsyncValue.data(
+      current.copyWith(isPreparing: true, activeTransactionKind: kind),
+    );
+    final pending = action(cancelled);
     final int? transactionId;
     try {
-      transactionId = await action(cancelled);
+      // A cancel returns at once instead of waiting for the trust check.
+      transactionId = await Future.any([
+        pending,
+        cancel.future.then<int?>((_) => null),
+      ]);
     } on Object {
       if (!cancelled()) {
-        state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+        state = AsyncValue.data(
+          state.value!.copyWith(
+            isPreparing: false,
+            activeTransactionKind: null,
+          ),
+        );
       }
       rethrow;
     }
-    if (transactionId == null) return PackageKitMutationOutcome.cancelled;
     if (cancelled()) {
-      // Cancelled just as the transaction was created.
-      await packageKit.cancelTransaction(transactionId);
+      // The action can still create a transaction after the cancel.
+      pending.then((id) async {
+        if (id != null) await packageKit.cancelTransaction(id);
+      }).ignore();
       return PackageKitMutationOutcome.cancelled;
     }
+    if (transactionId == null) return PackageKitMutationOutcome.cancelled;
     state = AsyncValue.data(
       state.value!.copyWith(
         isPreparing: false,
