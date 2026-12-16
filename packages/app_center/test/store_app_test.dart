@@ -31,6 +31,7 @@ import 'test_utils.mocks.dart';
 
 void main() {
   final binding = TestAppBinding();
+  setUp(() => registerMockSystemKind(SystemKind.classic));
   tearDown(resetAllServices);
 
   group('App Center deep links', () {
@@ -357,6 +358,58 @@ void main() {
       expect(badge, findsOneWidget);
       expect((tester.widget<Badge>(badge).label! as Text).data, equals('2'));
     });
+
+    for (final (kind, count) in [
+      (SystemKind.classic, '3'),
+      (SystemKind.core, '2'),
+    ]) {
+      testWidgets('counts snap and deb updates on ${kind.name}', (
+        tester,
+      ) async {
+        registerMockSystemKind(kind);
+        final snaps = [
+          createSnap(name: 'firefox'),
+          createSnap(name: 'thunderbird'),
+        ];
+        registerMockSnapdService(
+          refreshableSnaps: snaps,
+          installedSnaps: snaps,
+        );
+        createMockAppstreamService(
+          components: [defaultDebWithUpdate.component!],
+        );
+        createMockPackageKitService(
+          installedPackages: [defaultDebWithUpdate.packageInfo],
+          availableUpdates: [
+            PackageKitPackageEvent(
+              info: PackageKitInfo.available,
+              packageId: defaultDebWithUpdate.updatePackageId!,
+              summary: 'update',
+            ),
+          ],
+        );
+        registerMockService<GtkApplicationNotifier>(
+          createMockGtkApplicationNotifier(),
+        );
+        registerMockService<RatingsService>(registerMockRatingsService());
+        registerMockDriversService();
+        await tester.pumpApp(
+          (_) => const ProviderScope(
+            child: StoreApp(),
+          ),
+        );
+        await tester.pump();
+
+        final badge = find.descendant(
+          of: find.widgetWithText(
+            YaruMasterTile,
+            tester.l10n.managePageLabel,
+          ),
+          matching: find.byType(Badge),
+        );
+        expect((tester.widget<Badge>(badge).label! as Text).data, count);
+      });
+    }
   });
 
   group('error handling', () {

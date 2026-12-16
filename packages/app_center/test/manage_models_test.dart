@@ -9,6 +9,7 @@ import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,8 @@ import 'test_utils.dart';
 import 'test_utils.mocks.dart';
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
+
   test('no updates available', () async {
     registerMockSnapdService(
       installedSnaps: [
@@ -1998,6 +2001,124 @@ void main() {
       );
 
       expect(container.read(installedAppsProvider).value, isNull);
+    });
+  });
+
+  group('on Core Desktop', () {
+    tearDown(resetAllServices);
+
+    test('localDebs is empty without calling PackageKit', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService(components: [defaultInstalledDeb.component!]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [defaultInstalledDeb.packageInfo],
+      );
+
+      final container = createContainer();
+      final debs = await container.read(localDebsProvider.future);
+
+      expect(debs, isEmpty);
+      verifyZeroInteractions(packageKit);
+    });
+
+    test('localDebUpdatesModel is empty without calling PackageKit', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService(components: [defaultInstalledDeb.component!]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [defaultInstalledDeb.packageInfo],
+        availableUpdates: [
+          PackageKitPackageEvent(
+            info: PackageKitInfo.available,
+            packageId: defaultDebWithUpdate.updatePackageId!,
+            summary: 'update',
+          ),
+        ],
+      );
+
+      final container = createContainer();
+      final updates = await container.read(localDebUpdatesModelProvider.future);
+      await container
+          .read(localDebUpdatesModelProvider.notifier)
+          .silentUpdatesCheck();
+
+      expect(updates, isEmpty);
+      expect(container.read(localDebUpdatesModelProvider).value, isEmpty);
+      expect(container.read(isSilentlyCheckingDebUpdatesProvider), isFalse);
+      verifyZeroInteractions(packageKit);
+    });
+
+    test('thirdPartyDebs is empty without calling PackageKit', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService(
+        installedPackages: [chromePackage],
+      );
+
+      final container = createContainer();
+      final debs = await readThirdPartyDebs(container);
+
+      expect(debs, isEmpty);
+      verifyZeroInteractions(packageKit);
+    });
+
+    test('updateAll and cancelAll on debs do nothing', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService();
+      final packageKit = createMockPackageKitService();
+
+      final container = createContainer();
+      await container.read(localDebUpdatesModelProvider.future);
+      final model = container.read(localDebUpdatesModelProvider.notifier);
+      await model.updateAll();
+      await model.cancelAll();
+
+      verifyZeroInteractions(packageKit);
+    });
+
+    test('appUpdates and installedApps list only snaps', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService(components: [defaultInstalledDeb.component!]);
+      final packageKit = createMockPackageKitService(
+        installedPackages: [defaultInstalledDeb.packageInfo],
+      );
+      registerMockSnapdService(
+        refreshableSnaps: [createSnap(name: 'firefox', title: 'Firefox')],
+        installedSnaps: [
+          createSnap(name: 'firefox', title: 'Firefox'),
+          createSnap(name: 'gimp', title: 'GIMP snap'),
+        ],
+      );
+
+      final container = createContainer(
+        overrides: [showLocalSystemAppsProvider.overrideWith((ref) => true)],
+      );
+      final updates = await container.read(appUpdatesProvider.future);
+      final installed = await container.read(installedAppsProvider.future);
+
+      expect(updates.map((a) => a.name), ['Firefox']);
+      expect(updates.single, isA<ManageSnapData>());
+      expect(installed.map((a) => a.name), ['GIMP snap']);
+      expect(installed.single, isA<ManageSnapData>());
+      verifyZeroInteractions(packageKit);
+    });
+
+    test('package type filter is fixed to all', () async {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService();
+      createMockPackageKitService();
+      registerMockSnapdService(
+        installedSnaps: [createSnap(name: 'firefox', title: 'Firefox')],
+      );
+
+      final container = createContainer(
+        overrides: [
+          showLocalSystemAppsProvider.overrideWith((ref) => true),
+          packageTypeFilterProvider.overrideWith((_) => PackageTypeFilter.deb),
+        ],
+      );
+      final installed = await container.read(installedAppsProvider.future);
+
+      expect(installed.map((a) => a.name), ['Firefox']);
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/logger.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -36,6 +37,7 @@ Map<(String, String), bool> desktopEntryCache(Ref ref) => {};
 /// the regular list, which never waits for this one.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
+  if (ref.watch(systemKindProvider) == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   // Watch before awaiting: `ref` can't be used once this is disposed.
   final cache = ref.watch(desktopEntryCacheProvider);
@@ -104,6 +106,7 @@ Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
 /// changing the installed set, e.g. a removal cancelled before it did anything.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
+  if (ref.watch(systemKindProvider) == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   var debs = const <LocalDebInfo>[];
   // Subscribe before awaiting so the cleanup is registered even if this

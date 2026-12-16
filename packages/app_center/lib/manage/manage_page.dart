@@ -12,6 +12,7 @@ import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/manage_app_tile.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/snapd/currently_installing_model.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -459,6 +460,8 @@ class _FilterRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final compact =
         ResponsiveLayout.of(context).type == ResponsiveLayoutType.small;
+    final showPackageTypeFilter =
+        ref.watch(systemKindProvider) != SystemKind.core;
 
     final searchField = Semantics(
       container: true,
@@ -577,8 +580,10 @@ class _FilterRow extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: searchField),
-              const SizedBox(width: kSpacing),
-              packageTypeFilter,
+              if (showPackageTypeFilter) ...[
+                const SizedBox(width: kSpacing),
+                packageTypeFilter,
+              ],
             ],
           ),
           const SizedBox(height: kSpacing),
@@ -596,8 +601,10 @@ class _FilterRow extends ConsumerWidget {
     return Row(
       children: [
         Expanded(child: searchField),
-        const SizedBox(width: kSpacing),
-        packageTypeFilter,
+        if (showPackageTypeFilter) ...[
+          const SizedBox(width: kSpacing),
+          packageTypeFilter,
+        ],
         const SizedBox(width: kSpacing),
         showSystemApps,
         const SizedBox(width: kSpacing),

@@ -8,6 +8,7 @@ import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/error_stream_provider.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -159,7 +160,9 @@ class InstalledApps extends _$InstalledApps {
     final filter = ref.read(localSnapFilterProvider).toLowerCase();
     final showSystemApps = ref.read(showLocalSystemAppsProvider);
     final sortOrder = ref.read(appSortOrderProvider);
-    final packageType = ref.read(packageTypeFilterProvider);
+    final packageType = ref.read(systemKindProvider) == SystemKind.core
+        ? PackageTypeFilter.all
+        : ref.read(packageTypeFilterProvider);
 
     final filtered = _allApps
         .where(
