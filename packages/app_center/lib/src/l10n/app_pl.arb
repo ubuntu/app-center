@@ -395,9 +395,9 @@
     "managePagePackageTypeSnap": "Snap",
     "managePagePackageTypeDeb": "Deb",
     "appMoreActionsSemanticLabel": "Więcej czynności",
-    "appConfinementStrictTooltip": "Ta aplikacja ma ograniczony dostęp do zasobów. Możesz kontrolować jej uprawnienia w aplikacji Ustawienia.",
-    "appConfinementClassicTooltip": "Ta aplikacja wykorzystuje klasyczne ograniczenie, dając pełny dostęp do zasobów. Jest to powszechne w aplikacjach programistycznych.",
-    "appConfinementUnrestrictedTooltip": "Ta aplikacja ma pełny dostęp do zasobów.",
+    "appConfinementStrictTooltip": "Ten program ma ograniczony dostęp do zasobów. Możesz kontrolować jego uprawnienia w programie Ustawienia.",
+    "appConfinementClassicTooltip": "Ten program wykorzystuje klasyczne ograniczenie, dając pełny dostęp do zasobów. Jest to powszechne w aplikacjach programistycznych.",
+    "appConfinementUnrestrictedTooltip": "Ten program ma pełny dostęp do zasobów.",
     "snapActionSwitchChannelTitle": "Zmień kanał dla {appName}",
     "@snapActionSwitchChannelTitle": {
         "placeholders": {
@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Zweryfikowany wydawca: zaufana organizacja zweryfikowana przez firmę Canonical pod kątem publikowania prawdziwych, dobrze utrzymanych snapów.",
     "appDetailsStarredPublisherTooltip": "Wyróżniony wydawca: zaufany członek społeczności, uznany przez firmę Canonical za publikowanie wysokiej jakości snapów.",
     "appDetailsPackageNameLabel": "Nazwa pakietu",
-    "appDetailsPackageDetailsLabel": "Szczegóły pakietu"
+    "appDetailsPackageDetailsLabel": "Szczegóły pakietu",
+    "appDetailsUninstallChooseMessage": "Program {appName} jest zainstalowany zarówno w formacie Deb, jak i Snap. Który z nich chcesz odinstalować?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Oba",
+    "appDetailsUninstallBothDescription": "Całkowicie usuwa program {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Wersja {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Wersja {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Dane programu nie są współdzielone pomiędzy formatami pakietów."
 }

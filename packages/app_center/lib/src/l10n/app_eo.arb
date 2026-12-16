@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Konfirmita eldonanto: Canonical konfirmis, ke ĉi tiu fidata organizaĵo eldonas verajn, bone mastrumatajn snap-apojn.",
     "appDetailsStarredPublisherTooltip": "Elstara eldonanto: Canonical rekonas, ke ĉi tiu fidata komunumano eldonas altkvalitajn snap-apojn.",
     "appDetailsPackageNameLabel": "Nomo de pako",
-    "appDetailsPackageDetailsLabel": "Detaloj pri pako"
+    "appDetailsPackageDetailsLabel": "Detaloj pri pako",
+    "appDetailsUninstallBothLabel": "Ambaŭ",
+    "appDetailsUninstallVersionLabel": "Versio {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Versio {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Apaj datumoj ne estas komunaj inter pakformoj.",
+    "appDetailsUninstallBothDescription": "Plene malinstali {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallChooseMessage": "{appName} estas instalita kiel kaj Debian-pako kaj Snap-pako. Kiun vi volas malinstali?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    }
 }

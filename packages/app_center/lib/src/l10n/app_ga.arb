@@ -641,5 +641,42 @@
     "appDetailsVerifiedPublisherTooltip": "Foilsitheoir fíoraithe: eagraíocht iontaofa atá fíoraithe ag Canonical chun snaps fíor, dea-chothabháilte a fhoilsiú.",
     "appDetailsStarredPublisherTooltip": "Foilsitheoir réaltaithe: ball den phobal iontaofa atá aitheanta ag Canonical as snaps ardchaighdeáin a fhoilsiú.",
     "appDetailsPackageNameLabel": "Ainm an phacáiste",
-    "appDetailsPackageDetailsLabel": "Sonraí an phacáiste"
+    "appDetailsPackageDetailsLabel": "Sonraí an phacáiste",
+    "appDetailsUninstallChooseMessage": "Tá {appName} suiteáilte mar Deb agus mar Snap araon. Cén ceann ar mhaith leat a dhíshuiteáil?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "An dá cheann",
+    "appDetailsUninstallBothDescription": "Baintear {appName} go hiomlán",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Leagan {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Leagan {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Ní roinntear sonraí aipeanna idir formáidí pacáiste."
 }

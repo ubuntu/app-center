@@ -634,5 +634,42 @@
     "appDetailsVerifiedPublisherTooltip": "Éditeur vérifié : une organisation de confiance vérifiée par Canonical, pour publier des snaps authentiques et bien entretenus.",
     "appDetailsPackageNameLabel": "Nom paquet",
     "appDetailsPackageDetailsLabel": "Détails paquet",
-    "appDetailsStarredPublisherTooltip": "Éditeur étoilé : un membre de confiance reconnu par Canonical pour la publication de snaps de haute qualité."
+    "appDetailsStarredPublisherTooltip": "Éditeur étoilé : un membre de confiance reconnu par Canonical pour la publication de snaps de haute qualité.",
+    "appDetailsUninstallChooseMessage": "{appName} est installé(e) à la fois en tant que Deb et Snap. Lequel souhaitez-vous désinstaller ?",
+    "@appDetailsUninstallChooseMessage": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallBothLabel": "Les deux",
+    "appDetailsUninstallBothDescription": "Supprime complètement {appName}",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Version {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Version {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Les données de l’app ne sont pas partagées entre les formats de paquets."
 }

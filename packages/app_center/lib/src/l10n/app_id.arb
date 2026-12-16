@@ -397,5 +397,176 @@
             }
         }
     },
-    "snapRevertNoPreviousRevisionMessage": "Tidak ada revisi lokal sebelumnya yang tersedia untuk dikembalikan."
+    "snapRevertNoPreviousRevisionMessage": "Tidak ada revisi lokal sebelumnya yang tersedia untuk dikembalikan.",
+    "managePageOpenAppSemanticLabel": "Buka {appName}",
+    "@managePageOpenAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageUpdateAppSemanticLabel": "Perbarui {appName}",
+    "@managePageUpdateAppSemanticLabel": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageCancelActionSemanticLabel": "Batalkan {action} untuk {appName}",
+    "@managePageCancelActionSemanticLabel": {
+        "placeholders": {
+            "action": {
+                "type": "String"
+            },
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageInstalledSizeSemanticLabel": "Ukuran: {size}",
+    "@managePageInstalledSizeSemanticLabel": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionSemanticLabel": "Kanal {channel}, versi {version}",
+    "@managePageChannelVersionSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionSemanticLabel": "Versi {version}",
+    "@managePageVersionSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageVersionUpdateSemanticLabel": "Versi {version} sampai {updateVersion}",
+    "@managePageVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "managePageChannelVersionUpdateSemanticLabel": "Kanal {channel}, versi {version} sampai {updateVersion}",
+    "@managePageChannelVersionUpdateSemanticLabel": {
+        "placeholders": {
+            "channel": {
+                "type": "String"
+            },
+            "version": {
+                "type": "String"
+            },
+            "updateVersion": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsAdditionalInfoLabel": "Informasi tambahan",
+    "appDetailsPackageFormatLabel": "Format paket",
+    "appDetailsCategoryLabel": "Kategori",
+    "appDetailsNotAvailable": "Tidak tersedia",
+    "appDetailsChoosePackageFormatAction": "Pilih format paket…",
+    "appDetailsChoosePackageFormatTitle": "Pilih format paket",
+    "appDetailsPackageSourceLabel": "Sumber",
+    "appDetailsVerifiedPublisherSemanticLabel": "Penerbit terverifikasi",
+    "appDetailsVerifiedPublisherTooltip": "Penerbit terverifikasi: sebuah organisasi yang diverifikasi oleh Canonical untuk menerbitkan snaps asli dan dikelola dengan baik.",
+    "appDetailsPackageSourceSnapStore": "Toko Snap",
+    "appDetailsPackageSourceUbuntuArchive": "Arsip Ubuntu",
+    "appDetailsUninstallBothLabel": "Keduanya",
+    "appDetailsUninstallBothDescription": "Hapus {appName} sepenuhnya",
+    "@appDetailsUninstallBothDescription": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionLabel": "Versi {version}",
+    "@appDetailsUninstallVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallVersionAndSize": "Versi {version} · {size}",
+    "@appDetailsUninstallVersionAndSize": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "appDetailsUninstallDataNote": "Data aplikasi tidak dibagikan antara format paket.",
+    "appDetailsPackageFormatsLearnMore": "Pelajari lebih lanjut mengenai format paket",
+    "appDetailsPackageNameLabel": "Nama paket",
+    "appDetailsPackageDetailsLabel": "Detail paket",
+    "snapActionSwitchChannelTitle": "Ganti kanal untuk {appName}",
+    "@snapActionSwitchChannelTitle": {
+        "placeholders": {
+            "appName": {
+                "type": "String"
+            }
+        }
+    },
+    "addonsPageAdditionalDriversDescription": "Menambahkan dukungan yang lebih baik untuk kartu grafis dan perangkat keras lain",
+    "addonsPageFirmwareDescription": "Perbarui perangkat keras untuk performa dan keamanan yang lebih baik",
+    "driversPageSectionUpdateAvailable": "Pembaruan tersedia",
+    "driversPageSectionAvailable": "Tersedia",
+    "driversPageSectionUnsupported": "Tidak ada driver yang tersedia",
+    "driversPageDeviceClassGraphics": "Grafik",
+    "driversPageDeviceClassNetwork": "Jaringan",
+    "driversPageDeviceClassCamera": "Kamera",
+    "driversPageDeviceClassUsb": "USB",
+    "driversPageDeviceClassStorage": "Penyimpanan",
+    "driversPageDeviceClassAudio": "Suara",
+    "driversPageDeviceClassOther": "Lainnya",
+    "driversPageBranchProduction": "Produksi",
+    "driversPageBranchLts": "Dukungan jangka waktu panjang",
+    "driversPageBranchNewFeature": "Fitur baru",
+    "driversPageVersionLabel": "Versi {version}",
+    "@driversPageVersionLabel": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageRestartRequiredTitle": "Mulai ulang dibutuhkan",
+    "driversPageRestartRequiredMessage": "Mulai ulang komputer Anda untuk menyelesaikan perubahan pada driver.",
+    "driversPageErrorLabel": "Galat",
+    "driversPageRetryLabel": "Coba lagi",
+    "driversPageNoDriversFoundMessage": "Menggunakan driver bawaan. Tidak ditemukan driver tambahan.",
+    "driversPageUnavailableTitle": "Manajemen driver tidak tersedia",
+    "driversPageSwitchBranchProductionDescription": "Menyeimbangkan fitur dengan kestabilan",
+    "driversPageSwitchBranchLtsDescription": "Kestabilan maksimal untuk beban kerja kritis",
+    "driversPageSwitchBranchRecommendedLabel": "{branch} (direkomendasikan)",
+    "@driversPageSwitchBranchRecommendedLabel": {
+        "placeholders": {
+            "branch": {
+                "type": "String"
+            }
+        }
+    },
+    "driversPageSwitchLabel": "Ganti",
+    "driversPageUninstallAcknowledgeLabel": "Saya memahami risikonya"
 }
