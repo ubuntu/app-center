@@ -7,6 +7,8 @@ environment:
   sdk: ">=3.13.0 <4.0.0"
   flutter: ">=3.50.3"
 
+resolution: workspace
+
 dependencies:
   app_center_ratings_client: ^1.0.0
   appstream: ^0.3.0

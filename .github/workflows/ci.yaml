@@ -11,7 +11,7 @@ jobs:
   analyze:
     runs-on: ubuntu-26.04
     steps:
-      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@e1069c189573b3525a60f54c5107ea3264f80805
+      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@928fe20f0f745889ead11249d05f95142e4e6ecf
       - run: melos generate
       - run: melos gen-l10n
       - run: melos analyze --fatal-infos
@@ -19,13 +19,13 @@ jobs:
   format:
     runs-on: ubuntu-26.04
     steps:
-      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@e1069c189573b3525a60f54c5107ea3264f80805
+      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@928fe20f0f745889ead11249d05f95142e4e6ecf
       - run: melos format:exclude
 
   l10n:
     runs-on: ubuntu-26.04
     steps:
-      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@e1069c189573b3525a60f54c5107ea3264f80805
+      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@928fe20f0f745889ead11249d05f95142e4e6ecf
       - run: melos generate
       - run: melos gen-l10n
       - run: melos sync-desktop-titles
@@ -48,7 +48,7 @@ jobs:
   test:
     runs-on: ubuntu-26.04
     steps:
-      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@e1069c189573b3525a60f54c5107ea3264f80805
+      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@928fe20f0f745889ead11249d05f95142e4e6ecf
       - run: sudo apt update && sudo apt install -y lcov
       - run: melos generate
       - run: melos gen-l10n

@@ -94,7 +94,7 @@ melos generate
 melos gen-l10n
 ```
 
-`melos bootstrap` connects all the local packages/apps to each other with the help of `pubspec_overrides.yaml` files, and it also runs `pub get` in all packages/apps. `melos generate` and `melos gen-l10n` create the generated Dart files, which are not committed. Analysis and tests fail until they have run, so run them again after pulling changes that add or change generated code.
+The packages form a [pub workspace](https://dart.dev/tools/pub/workspaces), and Melos is configured under the `melos:` key of the root `pubspec.yaml`. `melos bootstrap` runs `pub get` for the whole workspace, which links the local packages to each other. `melos generate` and `melos gen-l10n` create the generated Dart files, which are not committed. Analysis and tests fail until they have run, so run them again after pulling changes that add or change generated code.
 
 ### Building and running the binaries
 

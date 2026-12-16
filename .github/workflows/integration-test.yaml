@@ -11,7 +11,7 @@ jobs:
   integration:
     runs-on: ubuntu-26.04
     steps:
-      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@e1069c189573b3525a60f54c5107ea3264f80805
+      - uses: canonical/desktop-engineering/gh-actions/flutter/setup@928fe20f0f745889ead11249d05f95142e4e6ecf
       - run: sudo apt update
       - run: sudo apt install -y build-essential clang cmake debhelper gsettings-desktop-schemas libblkid-dev libglib2.0-dev libgtk-3-dev liblzma-dev network-manager ninja-build packagekit pkg-config polkitd xvfb
 

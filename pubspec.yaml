@@ -1,7 +1,131 @@
 name: app_center_workspace
+publish_to: none
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
+workspace:
+  - packages/app_center
+  - packages/app_center_ratings_client
+
 dev_dependencies:
-  melos: ^6.1.0
+  melos: ^8.11.0
+
+melos:
+  # Melos prepends `<sdkPath>/bin` to the PATH of every script it runs, so the
+  # scripts below resolve to the FVM-managed SDK without an explicit `fvm` prefix.
+  sdkPath: .fvm/flutter_sdk
+
+  command:
+    bootstrap:
+      enforceLockfile: true
+      environment:
+        sdk: '>=3.13.0 <4.0.0'
+        flutter: '>=3.50.3'
+
+      dev_dependencies:
+        ubuntu_lints: ^0.4.3
+
+  scripts:
+    # build all packages
+    build: >
+      melos exec -c 1 --fail-fast --flutter --dir-exists=linux -- \
+        flutter build linux
+
+    # collect coverage information for all packages
+    coverage: >
+      melos exec -c 1 --fail-fast --dir-exists=test -- \
+        flutter test --coverage && melos run coverage:cleanup
+
+    # cleanup generated files from coverage
+    coverage:cleanup: >
+      melos exec --file-exists=coverage/lcov.info -- \
+        lcov --remove coverage/lcov.info \
+          '**/*.freezed.dart' \
+          '**/*.g.dart' \
+          '**/*.mocks.dart' \
+          '**/l10n/*.dart' \
+          '**/*.pb*.dart' \
+          --ignore-errors unused,unused \
+          -o coverage/lcov.info
+
+    # format all packages
+    format:exclude: >
+      find . -name '*.dart' \
+        ! -name '*.freezed.dart' \
+        ! -name '*.g.dart' \
+        ! -name '*.mocks.dart' \
+        ! -path '*/l10n/*.dart' \
+        ! -name '*.pb*.dart' \
+        ! -path '*/.*/*' \
+        -exec dart format --set-exit-if-changed {} +
+
+    # check formatting of the format:exclude files without rewriting them
+    format:check: >
+      find . -name '*.dart' \
+        ! -name '*.freezed.dart' \
+        ! -name '*.g.dart' \
+        ! -name '*.mocks.dart' \
+        ! -path '*/l10n/*.dart' \
+        ! -name '*.pb*.dart' \
+        ! -path '*/.*/*' \
+        -exec dart format --output=none --set-exit-if-changed {} +
+
+    # run build_runner to generate code in all packages
+    generate: >
+      melos exec -c 1 --fail-fast --depends-on=build_runner --order-dependents -- \
+        dart run build_runner build
+
+    # run gen-l10n to generate localizations in all packages
+    gen-l10n: >
+      melos exec -c 1 --fail-fast --depends-on=flutter_localizations -- \
+       flutter gen-l10n
+
+    # sync app titles from l10n ARB files to desktop files
+    sync-desktop-titles: >
+      ./scripts/import_app_title_to_desktop_file.py --arb-dir packages/app_center/lib/src/l10n --desktop-file packages/app_center/assets/app-center.desktop --name-variable appCenterLabel &&
+      ./scripts/import_app_title_to_desktop_file.py --arb-dir packages/app_center/lib/src/l10n --desktop-file packages/app_center/assets/app-center-packagekit.desktop --name-variable appCenterLabel &&
+      ./scripts/import_app_title_to_desktop_file.py --arb-dir packages/app_center/lib/src/l10n --desktop-file packages/app_center/assets/app-center-updates.desktop --name-variable appCenterLabel
+
+    # run integration tests in all packages
+    integration_test: >
+      melos exec -c 1 --fail-fast --dir-exists=integration_test -- \
+        flutter test integration_test
+
+    # runs "flutter pub <arg(s)>" in all packages
+    pub: melos exec -c 1 -- flutter pub "$@"
+
+    # run tests in all packages
+    test: >
+      melos exec -c 1 --fail-fast --dir-exists=test -- \
+        flutter test
+
+    # check formatting, analysis and unit tests without changing files
+    verify: >
+      melos run format:check &&
+      melos analyze --fatal-infos &&
+      melos run test
+
+    # Run the customer-test selection using the FVM-pinned SDK.
+    customer:test: dart scripts/customer_testing.dart test
+
+    # Reproduce the Flutter Customer Test Registry flow on Flutter main.
+    # This is the non-required Flutter-main CI entry point.
+    run-flutter-registry-test: ./scripts/run_flutter_registry_ci.sh
+
+    # run pub upgrade in all packages
+    upgrade: melos pub upgrade
+
+    # run the app in dev mode
+    start: >-
+      melos exec -c 1 --flutter --scope=app_center -- \
+        flutter run
+
+    # generate protobuf files in app_center_ratings_client
+    protoc:
+      run: |
+        rm -rf ./packages/app_center_ratings_client/lib/src/generated/* &&
+        protoc \
+            --dart_out=grpc:./packages/app_center_ratings_client/lib/src/generated \
+            -I./packages/app_center_ratings_client/protos ./packages/app_center_ratings_client/protos/*.proto \
+            google/protobuf/timestamp.proto google/protobuf/empty.proto
