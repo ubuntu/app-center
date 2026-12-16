@@ -9,12 +9,14 @@ extension SnapX on Snap {
       media.where((m) => m.type == 'screenshot').map((m) => m.url).toList();
   bool get starredPublisher => publisher?.validation == 'starred';
   String get titleOrName => title?.orIfEmpty(name) ?? name;
+
+  bool isInstallableOn(SystemKind systemKind) =>
+      systemKind.canInstall(classic: confinement == SnapConfinement.classic);
 }
 
 extension SnapChannelX on SnapChannel {
-  /// Core Desktop can't install classic confinement.
   bool isInstallableOn(SystemKind systemKind) =>
-      systemKind != SystemKind.core || confinement != SnapConfinement.classic;
+      systemKind.canInstall(classic: confinement == SnapConfinement.classic);
 }
 
 extension on String {

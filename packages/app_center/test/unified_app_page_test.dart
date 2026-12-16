@@ -525,12 +525,13 @@ void main() {
   });
 
   // latest/stable is strict and latest/beta is classic; the first is default.
-  for (final (kind, channels, enabled) in [
-    (SystemKind.core, ['latest/beta'], false),
-    (SystemKind.core, ['latest/beta', 'latest/stable'], false),
-    (SystemKind.core, ['latest/stable', 'latest/beta'], true),
-    (SystemKind.classic, ['latest/beta'], true),
-    (SystemKind.classic, ['latest/beta', 'latest/stable'], true),
+  // On core, a classic default falls back to the first strict channel.
+  for (final (kind, channels, enabled, classicShown) in [
+    (SystemKind.core, ['latest/beta'], false, true),
+    (SystemKind.core, ['latest/beta', 'latest/stable'], true, false),
+    (SystemKind.core, ['latest/stable', 'latest/beta'], true, false),
+    (SystemKind.classic, ['latest/beta'], true, true),
+    (SystemKind.classic, ['latest/beta', 'latest/stable'], true, true),
   ]) {
     testWidgets(
       'install from $channels on ${kind.name} is '
@@ -552,7 +553,7 @@ void main() {
         expect(install.onPressed != null, enabled);
         expect(
           find.text(AppConfinement.classic.localize(tester.l10n)),
-          channels.first == 'latest/beta' ? findsOneWidget : findsNothing,
+          classicShown ? findsOneWidget : findsNothing,
         );
       },
     );

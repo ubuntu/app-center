@@ -2,6 +2,7 @@ import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:app_center/snapd/snap_model.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:snapd/snapd.dart';
@@ -9,6 +10,7 @@ import 'package:snapd/snapd.dart';
 import 'test_utils.dart';
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
   final refreshableSnaps = [
     createSnap(
       name: 'testsnap3',

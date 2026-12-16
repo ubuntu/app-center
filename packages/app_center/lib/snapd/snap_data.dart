@@ -83,7 +83,26 @@ abstract class SnapData extends AppMetadata with _$SnapData {
 
   static const _risks = ['stable', 'candidate', 'beta', 'edge'];
 
-  static String? defaultSelectedChannel(Snap? localSnap, Snap? storeSnap) {
+  /// On [SystemKind.core], a classic default falls back to the first
+  /// installable channel, if any.
+  static String? defaultSelectedChannel(
+    Snap? localSnap,
+    Snap? storeSnap, {
+    SystemKind systemKind = SystemKind.classic,
+  }) {
+    final channel = _defaultChannel(localSnap, storeSnap);
+    final storeChannels = storeSnap?.channels;
+    if (storeChannels == null ||
+        (storeChannels[channel]?.isInstallableOn(systemKind) ?? true)) {
+      return channel;
+    }
+    return storeChannels.entries
+            .firstWhereOrNull((e) => e.value.isInstallableOn(systemKind))
+            ?.key ??
+        channel;
+  }
+
+  static String? _defaultChannel(Snap? localSnap, Snap? storeSnap) {
     final channels = storeSnap?.channels.keys;
     if (channels == null || channels.isEmpty) return null;
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_center/ratings/ratings.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ void main() {
   );
 
   setUp(() {
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(storeSnap: snap);
     registerMockRatingsService(
       rating: const Rating(
@@ -141,6 +143,7 @@ void main() {
 
     setUp(() async {
       await resetAllServices();
+      registerMockSystemKind(SystemKind.classic);
       registerMockSnapdService(localSnap: installed, storeSnap: inStore);
       registerMockRatingsService(
         rating: const Rating(

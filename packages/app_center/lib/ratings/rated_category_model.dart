@@ -34,7 +34,7 @@ class RatedCategoryModel extends _$RatedCategoryModel {
     CategoryList categories,
     int numberOfSnaps,
   ) async {
-    final hideClassic = ref.watch(systemKindProvider) == SystemKind.core;
+    final systemKind = ref.watch(systemKindProvider);
     final snaps = <Snap>[];
 
     for (final category in categories.list) {
@@ -45,7 +45,7 @@ class RatedCategoryModel extends _$RatedCategoryModel {
         )).singleOrNull;
         if (snap != null &&
             snap.screenshotUrls.isNotEmpty &&
-            !(hideClassic && snap.confinement == SnapConfinement.classic)) {
+            snap.isInstallableOn(systemKind)) {
           snaps.add(snap);
         }
       }

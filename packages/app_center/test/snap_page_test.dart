@@ -585,7 +585,7 @@ void main() {
 
     for (final (kind, snap, enabled) in [
       (SystemKind.core, classicSnap, false),
-      (SystemKind.core, mixedSnap, false),
+      (SystemKind.core, mixedSnap, true),
       (SystemKind.core, storeSnap, true),
       (SystemKind.classic, classicSnap, true),
       (SystemKind.classic, mixedSnap, true),
@@ -598,13 +598,31 @@ void main() {
           await pumpSnapPage(tester, snap);
 
           expect(installEnabled(tester), enabled);
+          // On core, the mixed snap falls back to its strict channel.
           expect(
             find.text(AppConfinement.classic.localize(tester.l10n)),
-            snap == storeSnap ? findsNothing : findsOneWidget,
+            snap == storeSnap || (kind == SystemKind.core && snap == mixedSnap)
+                ? findsNothing
+                : findsOneWidget,
           );
         },
       );
     }
+
+    testWidgets(
+      'mixed snap installs its strict channel from the page on core',
+      (
+        tester,
+      ) async {
+        registerMockSystemKind(SystemKind.core);
+        final service = await pumpSnapPage(tester, mixedSnap);
+
+        await tester.tap(find.text(tester.l10n.snapActionInstallLabel).first);
+        await tester.pumpAndSettle();
+        verify(service.install(mixedSnap.name, channel: 'latest/edge'))
+            .called(1);
+      },
+    );
 
     Future<MockSnapdService> pumpChannelSwitchDialog(
       WidgetTester tester,
@@ -632,6 +650,21 @@ void main() {
       of: find.byType(MenuItemButton),
       matching: find.text(channel),
     );
+
+    for (final (kind, selected) in [
+      (SystemKind.core, 'latest/edge 2.0'),
+      (SystemKind.classic, 'latest/stable 1.0'),
+    ]) {
+      testWidgets(
+        'channel switch dialog for mixedsnap on ${kind.name} selects $selected',
+        (tester) async {
+          registerMockSystemKind(kind);
+          await pumpChannelSwitchDialog(tester, mixedSnap);
+
+          expect(find.text(selected), findsOneWidget);
+        },
+      );
+    }
 
     for (final (kind, snap, channels) in [
       (SystemKind.core, classicSnap, <String>[]),
@@ -676,12 +709,8 @@ void main() {
     ) async {
       registerMockSystemKind(SystemKind.core);
       final service = await pumpChannelSwitchDialog(tester, mixedSnap);
-      await openChannelMenu(tester);
       final dialog = find.byType(ChannelSwitchDialog);
-      expect(installEnabled(tester, within: dialog), isFalse);
-
-      await tester.tap(menuItem('latest/edge'));
-      await tester.pumpAndSettle();
+      expect(find.text('latest/edge 2.0'), findsOneWidget);
       expect(installEnabled(tester, within: dialog), isTrue);
 
       await tester.tap(

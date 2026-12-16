@@ -88,10 +88,19 @@ class _Composer {
 
   bool get _busy => ownedActive != null || _observed != null;
 
-  // Core Desktop can't install classic confinement.
-  bool _installable(PackageRelease? candidate) =>
-      input.systemKind != SystemKind.core ||
-      candidate?.confinement != AppConfinement.classic;
+  bool _installable(PackageRelease? candidate) => input.systemKind.canInstall(
+    classic: candidate?.confinement == AppConfinement.classic,
+  );
+
+  // On core, a classic default falls back to the first installable target.
+  PackageRelease? _installCandidate(PackageSourceSnapshot snapshot) {
+    final candidate = snapshot.installCandidate;
+    if (_installable(candidate)) return candidate;
+    return snapshot.targets
+            .map((t) => t.candidate)
+            .firstWhereOrNull((c) => c != null && _installable(c)) ??
+        candidate;
+  }
 
   bool _isOtherFormatInstalled(SourceKey key) => keys.any(
     (other) => other != key && _installState(other) == InstallState.installed,
@@ -237,7 +246,7 @@ class _Composer {
           ),
           InstallState.installed => (snapshot.installed, ReleaseKind.installed),
           InstallState.notInstalled => (
-            snapshot.installCandidate,
+            _installCandidate(snapshot),
             ReleaseKind.installCandidate,
           ),
           InstallState.unknown => (null, null),
@@ -390,7 +399,7 @@ class _Composer {
     SourceKey key,
     PackageSourceSnapshot snapshot,
   ) {
-    final candidate = snapshot.installCandidate;
+    final candidate = _installCandidate(snapshot);
     final target = snapshot.targets.firstWhereOrNull(
       (t) => candidate != null && t.candidate == candidate,
     );
@@ -521,7 +530,7 @@ class _Composer {
     final source = _async(key);
     final release = switch (snapshot.installState) {
       InstallState.installed => snapshot.installed,
-      InstallState.notInstalled => snapshot.installCandidate,
+      InstallState.notInstalled => _installCandidate(snapshot),
       InstallState.unknown => null,
     };
     return FormatOption(

@@ -408,13 +408,9 @@ void main() {
     ) async {
       registerMockSystemKind(SystemKind.core);
       await pumpSnapOnly(tester, ['latest/beta', 'latest/stable']);
-      expect(installEnabled(tester), isFalse);
 
-      await tester.tap(find.byType(ChannelDropdown));
-      await tester.pumpAndSettle();
-      expect(menuItem('latest/beta'), findsNothing);
-      await tester.tap(menuItem('latest/stable'));
-      await tester.pumpAndSettle();
+      expect(find.byType(ChannelDropdown), findsNothing);
+      expect(find.text('latest/stable'), findsOneWidget);
       expect(installEnabled(tester), isTrue);
 
       final install = find.widgetWithText(

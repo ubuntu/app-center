@@ -59,11 +59,9 @@ mixin SnapdCache on SnapdClient {
     Duration expiry = const Duration(minutes: 1),
     @visibleForTesting FileSystem? fileSystem,
   }) async* {
-    final hideClassic = getService<SystemKind>() == SystemKind.core;
+    final systemKind = getService<SystemKind>();
     List<Snap> visible(Iterable<Snap?> snaps) => snaps.nonNulls
-        .where(
-          (snap) => !hideClassic || snap.confinement != SnapConfinement.classic,
-        )
+        .where((snap) => snap.isInstallableOn(systemKind))
         .toList();
 
     // Read and yield cached snaps
