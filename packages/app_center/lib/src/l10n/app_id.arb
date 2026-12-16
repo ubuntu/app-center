@@ -488,7 +488,7 @@
     "appDetailsVerifiedPublisherTooltip": "Penerbit terverifikasi: sebuah organisasi yang diverifikasi oleh Canonical untuk menerbitkan snaps asli dan dikelola dengan baik.",
     "appDetailsPackageSourceSnapStore": "Toko Snap",
     "appDetailsPackageSourceUbuntuArchive": "Arsip Ubuntu",
-    "appDetailsUninstallBothLabel": "Kedua",
+    "appDetailsUninstallBothLabel": "Keduanya",
     "appDetailsUninstallBothDescription": "Hapus {appName} sepenuhnya",
     "@appDetailsUninstallBothDescription": {
         "placeholders": {
