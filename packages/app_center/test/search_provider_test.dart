@@ -4,13 +4,16 @@ import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/search/search_provider.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:snapd/snapd.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 import 'test_utils.dart';
+import 'test_utils.mocks.dart';
 
 AppstreamComponent _deb(
   String id, {
@@ -36,6 +39,9 @@ List<(String?, String?)> _pairs(List<UnifiedSearchResult> results) => [
 ];
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
+  tearDown(resetAllServices);
+
   group('UnifiedSearchResult', () {
     String folded(UnifiedSearchResult result) =>
         result.fold(onSnap: (snap) => 'snap', onDeb: (deb) => 'deb');
@@ -252,6 +258,71 @@ void main() {
     test('sorts by size with debs last', () {
       expect(sorted(SnapSortOrder.downloadSizeAsc), ['c', 'b', 'a']);
       expect(sorted(SnapSortOrder.downloadSizeDesc), ['b', 'c', 'a']);
+    });
+  });
+
+  group('packageFormatProvider', () {
+    test('selects debs on classic', () {
+      final container = createContainer();
+      container.listen(packageFormatProvider, (_, _) {});
+
+      expect(container.read(packageFormatProvider), PackageFormat.snap);
+      container.read(packageFormatProvider.notifier).select(PackageFormat.deb);
+      expect(container.read(packageFormatProvider), PackageFormat.deb);
+    });
+
+    test('stays on snaps on core', () {
+      registerMockSystemKind(SystemKind.core);
+      final container = createContainer();
+      container.listen(packageFormatProvider, (_, _) {});
+
+      container.read(packageFormatProvider.notifier).select(PackageFormat.deb);
+      expect(container.read(packageFormatProvider), PackageFormat.snap);
+    });
+  });
+
+  group('AppStream search providers', () {
+    const query = 'edit';
+
+    MockAppstreamService appstreamWithResults() {
+      final appstream = createMockAppstreamService();
+      when(
+        appstream.search(query),
+      ).thenAnswer((_) async => [_deb('org.example.Notes')]);
+      return appstream;
+    }
+
+    ProviderContainer listeningContainer() {
+      final container = createContainer();
+      container
+        ..listen(appstreamSearchProvider(query), (_, _) {})
+        ..listen(appstreamResultsProvider(query), (_, _) {});
+      return container;
+    }
+
+    test('search deb packages on classic', () async {
+      appstreamWithResults();
+      final container = listeningContainer();
+
+      final search = await container.read(
+        appstreamSearchProvider(query).future,
+      );
+      final results = await container.read(
+        appstreamResultsProvider(query).future,
+      );
+
+      expect(search.map((deb) => deb.id), ['org.example.Notes']);
+      expect(results.map((deb) => deb.id), ['org.example.Notes']);
+    });
+
+    test('return nothing without calling AppStream on core', () async {
+      registerMockSystemKind(SystemKind.core);
+      final appstream = appstreamWithResults();
+      final container = listeningContainer();
+
+      expect(await container.read(appstreamSearchProvider(query).future), []);
+      expect(await container.read(appstreamResultsProvider(query).future), []);
+      verifyZeroInteractions(appstream);
     });
   });
 

@@ -2,6 +2,7 @@ import 'package:app_center/games/games.dart';
 import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/snap_category_enum.dart';
 import 'package:app_center/snapd/snap_search.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,10 @@ const snapRating = Rating(
 );
 
 void main() {
-  setUp(() => registerMockRatingsService(rating: snapRating, snapVotes: []));
+  setUp(() {
+    registerMockRatingsService(rating: snapRating, snapVotes: []);
+    registerMockSystemKind(SystemKind.classic);
+  });
   tearDown(resetAllServices);
 
   final mockSearchProvider = createMockSnapSearchProvider({

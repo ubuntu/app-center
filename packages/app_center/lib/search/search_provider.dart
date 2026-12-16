@@ -11,6 +11,7 @@ import 'package:app_center/mapping/package_source_descriptor.dart'
     show PackageSourceDescriptor;
 import 'package:app_center/mapping/snap_package_adapter.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart' show mergeSort;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,9 +22,22 @@ enum PackageFormat { snap, deb }
 
 final queryProvider = StateProvider<String?>((_) => null);
 
-final packageFormatProvider = StateProvider.autoDispose<PackageFormat>(
-  (_) => PackageFormat.snap,
-);
+/// The package format the legacy search page lists.
+final packageFormatProvider =
+    NotifierProvider.autoDispose<PackageFormatNotifier, PackageFormat>(
+      PackageFormatNotifier.new,
+    );
+
+class PackageFormatNotifier extends Notifier<PackageFormat> {
+  @override
+  PackageFormat build() => PackageFormat.snap;
+
+  /// Lists [format]. Core Desktop has only snaps, so it stays on snaps there.
+  void select(PackageFormat format) {
+    if (ref.read(systemKindProvider) == SystemKind.core) return;
+    state = format;
+  }
+}
 
 typedef AutoCompleteOptions = ({
   List<Snap> snaps,

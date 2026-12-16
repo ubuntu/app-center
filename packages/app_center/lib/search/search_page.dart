@@ -6,6 +6,7 @@ import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/multisnap_model.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,15 +61,16 @@ class SearchPage extends StatelessWidget {
 }
 
 /// Header of the search page without unified results.
-class _LegacyHeader extends StatelessWidget {
+class _LegacyHeader extends ConsumerWidget {
   const _LegacyHeader({required this.query, required this.initialCategory});
 
   final String? query;
   final SnapCategoryEnum? initialCategory;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final isCore = ref.watch(systemKindProvider) == SystemKind.core;
     final initialCategory = this.initialCategory;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,24 +103,27 @@ class _LegacyHeader extends StatelessWidget {
               const SizedBox(width: 24),
               Text(l10n.searchPageFilterByLabel),
               const SizedBox(width: 8),
-              Expanded(
-                child: Consumer(
-                  builder: (context, ref, child) {
-                    return MenuButtonBuilder<PackageFormat>(
-                      values: PackageFormat.values,
-                      itemBuilder: (context, packageFormat, child) =>
-                          Text(packageFormat.localize(l10n)),
-                      onSelected: (value) =>
-                          ref.read(packageFormatProvider.notifier).state =
-                              value,
-                      child: Text(
-                        ref.watch(packageFormatProvider).localize(l10n),
-                      ),
-                    );
-                  },
+              // Core Desktop has only snaps, so there is no format to pick.
+              if (!isCore) ...[
+                Expanded(
+                  child: Consumer(
+                    builder: (context, ref, child) {
+                      return MenuButtonBuilder<PackageFormat>(
+                        values: PackageFormat.values,
+                        itemBuilder: (context, packageFormat, child) =>
+                            Text(packageFormat.localize(l10n)),
+                        onSelected: (value) => ref
+                            .read(packageFormatProvider.notifier)
+                            .select(value),
+                        child: Text(
+                          ref.watch(packageFormatProvider).localize(l10n),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Consumer(
                   builder: (context, ref, child) =>
