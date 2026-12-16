@@ -651,7 +651,7 @@
         }
     },
     "appDetailsUninstallBothLabel": "An dá cheann",
-    "appDetailsUninstallBothDescription": "Baineann {appName} go hiomlán",
+    "appDetailsUninstallBothDescription": "Baintear {appName} go hiomlán",
     "@appDetailsUninstallBothDescription": {
         "placeholders": {
             "appName": {
