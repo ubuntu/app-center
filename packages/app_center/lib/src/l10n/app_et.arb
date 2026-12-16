@@ -678,5 +678,5 @@
             }
         }
     },
-    "appDetailsUninstallDataNote": "Rakenduse andmed pole nende pakettide vahel jagatud."
+    "appDetailsUninstallDataNote": "Rakenduse andmeid ei jagata paketivormingute vahel."
 }
