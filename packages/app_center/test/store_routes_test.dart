@@ -1,4 +1,5 @@
 import 'package:app_center/store/store_routes.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,5 +74,44 @@ void main() {
       equals('/snap?snap=foo&query=bar'),
     );
     expect(StoreRoutes.namedDeb(id: 'baz'), equals('/deb?deb=baz'));
+  });
+
+  group('redirect', () {
+    const debAndCodecRoutes = [
+      '/deb?deb=foo',
+      '/local-deb?local-deb=%2Fpath%2Fto%2Flocal.deb',
+      '/gstreamer?resources=foo%7Cbar',
+      '/mediaSupport',
+    ];
+    const otherRoutes = [
+      '/snap?snap=foo',
+      '/search?query=foo',
+      '/manage',
+      '/addons',
+      '/additionalDrivers',
+      '/externalTools',
+      '/explore',
+    ];
+
+    for (final route in debAndCodecRoutes) {
+      test('$route goes to the start page on core', () {
+        expect(StoreRoutes.redirect(route, SystemKind.core), isNull);
+      });
+
+      test('$route is kept on classic', () {
+        expect(StoreRoutes.redirect(route, SystemKind.classic), route);
+      });
+    }
+
+    for (final route in otherRoutes) {
+      test('$route is kept on core', () {
+        expect(StoreRoutes.redirect(route, SystemKind.core), route);
+      });
+    }
+
+    test('no route stays no route', () {
+      expect(StoreRoutes.redirect(null, SystemKind.core), isNull);
+      expect(StoreRoutes.redirect(null, SystemKind.classic), isNull);
+    });
   });
 }

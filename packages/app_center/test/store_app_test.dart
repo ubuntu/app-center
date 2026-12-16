@@ -66,7 +66,6 @@ void main() {
       registerMockRatingsService();
       registerMockSnapdService();
       registerMockDriversService();
-      registerMockSystemKind(SystemKind.classic);
       kit = createMockPackageKitService();
 
       await tester.pumpWidget(const ProviderScope(child: StoreApp()));
@@ -171,6 +170,79 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AddonsPage), findsOneWidget);
+    });
+
+    group('on core', () {
+      setUp(() => registerMockSystemKind(SystemKind.core));
+
+      for (final args in [
+        ['/path/to/local.deb'],
+        ['appcenter://addons/media-support'],
+        ['--gst', 'H.265 decoder|gstreamer1(decoder-video/x-h265)()(64bit)'],
+      ]) {
+        testWidgets('${args.first} shows the start page on launch', (
+          tester,
+        ) async {
+          final app = GtkApplicationNotifier(args);
+          registerServiceInstance(app);
+          addTearDown(app.dispose);
+          registerMockRatingsService();
+          registerMockSnapdService();
+          registerMockDriversService();
+          kit = createMockPackageKitService();
+
+          await tester.pumpWidget(const ProviderScope(child: StoreApp()));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ExplorePage), findsOneWidget);
+          expect(find.byType(YaruBackButton), findsNothing);
+          expect(find.byType(AlertDialog), findsNothing);
+        });
+
+        testWidgets('${args.first} shows the start page while running', (
+          tester,
+        ) async {
+          // On Core Desktop the Manage page renders its filter row without
+          // waiting on PackageKit, which overflows the default test view.
+          addTearDown(tester.view.reset);
+          tester.view.physicalSize =
+              const Size(1400, 800) * tester.view.devicePixelRatio;
+          final app = await pumpStoreApp(tester);
+          await tester.tap(
+            find.widgetWithText(YaruMasterTile, tester.l10n.managePageLabel),
+          );
+          await tester.pumpAndSettle();
+          app.notifyCommandLine(['--updates']);
+          await tester.pumpAndSettle();
+          expect(find.byType(YaruBackButton), findsOneWidget);
+
+          for (var request = 0; request < 2; request++) {
+            app.notifyCommandLine([...args]);
+            await tester.pumpAndSettle();
+
+            expect(find.byType(ExplorePage), findsOneWidget);
+            expect(find.byType(ManagePage), findsNothing);
+            expect(find.byType(YaruBackButton), findsNothing);
+            expect(find.byType(AlertDialog), findsNothing);
+
+            await tester.tap(
+              find.widgetWithText(YaruMasterTile, tester.l10n.managePageLabel),
+            );
+            await tester.pumpAndSettle();
+          }
+        });
+      }
+
+      testWidgets('other requests still navigate while running', (
+        tester,
+      ) async {
+        final app = await pumpStoreApp(tester);
+
+        app.notifyCommandLine(['appcenter://addons']);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AddonsPage), findsOneWidget);
+      });
     });
 
     testWidgets('existing command-line options still navigate while running', (

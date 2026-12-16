@@ -1,5 +1,6 @@
 import 'package:app_center/store/store_providers.dart';
 import 'package:app_center/store/store_routes.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -12,6 +13,7 @@ class MockInitialRouteListener extends Mock {
 }
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
   tearDown(resetAllServices);
 
   for (final entry in {
@@ -194,5 +196,41 @@ void main() {
     );
 
     verify(listener(null, null)).called(1);
+  });
+
+  group('on core', () {
+    const resource = 'H.265 decoder|gstreamer1(decoder-video/x-h265)()(64bit)';
+
+    for (final entry in {
+      'a local deb': ['/path/to/local.deb'],
+      'the media support deep link': ['appcenter://addons/media-support'],
+      'a codec request': ['--gst', resource],
+    }.entries) {
+      test('${entry.key} opens the start page', () {
+        final container = createContainer(
+          overrides: [
+            systemKindProvider.overrideWithValue(SystemKind.core),
+            commandLineProvider.overrideWith((ref) => entry.value),
+          ],
+        );
+        expect(container.read(initialRouteProvider), isNull);
+      });
+    }
+
+    for (final entry in {
+      'appcenter://addons': StoreRoutes.addons,
+      'snap://bar': StoreRoutes.namedSnap(name: 'bar'),
+      '--updates': StoreRoutes.manage,
+    }.entries) {
+      test('${entry.key} is unchanged', () {
+        final container = createContainer(
+          overrides: [
+            systemKindProvider.overrideWithValue(SystemKind.core),
+            commandLineProvider.overrideWith((ref) => [entry.key]),
+          ],
+        );
+        expect(container.read(initialRouteProvider), entry.value);
+      });
+    }
   });
 }

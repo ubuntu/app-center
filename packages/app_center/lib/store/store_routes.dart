@@ -1,5 +1,9 @@
 import 'package:app_center/gstreamer/gstreamer_resource.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/widgets.dart';
+import 'package:ubuntu_logger/ubuntu_logger.dart';
+
+final _log = Logger('store_routes');
 
 abstract class StoreRoutes {
   static const explore = '/explore';
@@ -17,6 +21,18 @@ abstract class StoreRoutes {
   static bool isSnap(RouteSettings route) => routeOf(route) == snap;
   static bool isSearch(RouteSettings route) => routeOf(route) == search;
   static bool isDeb(RouteSettings route) => routeOf(route) == deb;
+
+  /// Returns [route], or `null` for the start page when [route] can't be
+  /// shown on [kind]. Core Desktop has no debs and no codec installer.
+  static String? redirect(String? route, SystemKind kind) {
+    if (route == null || kind != SystemKind.core) return route;
+    final path = Uri.tryParse(route)?.path;
+    if (const {deb, localDeb, gstreamer, mediaSupport}.contains(path)) {
+      _log.info('Showing the start page instead of $route on Core Desktop');
+      return null;
+    }
+    return route;
+  }
 
   static String routeOf(RouteSettings route) =>
       Uri.parse(route.name ?? '').path;

@@ -1,4 +1,5 @@
 import 'package:app_center/store/store_routes.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:args/args.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gtk/gtk.dart';
@@ -22,14 +23,20 @@ final unifiedDetailsEnabledProvider = Provider.autoDispose(
 );
 
 final initialRouteProvider = Provider.autoDispose((ref) {
-  return _parseRoute(ref.watch(commandLineProvider));
+  return StoreRoutes.redirect(
+    _parseRoute(ref.watch(commandLineProvider)),
+    ref.watch(systemKindProvider),
+  );
 });
 
-final routeStreamProvider = StreamProvider.autoDispose((ref) async* {
+/// New route requests while running. `null` asks for the start page.
+final routeStreamProvider = StreamProvider.autoDispose<String?>((ref) async* {
   final route = _parseRoute(ref.watch(commandLineProvider));
   // The initial request is handled by initialRouteProvider. Only forward new
   // requests here so the initial page isn't pushed twice.
-  if (!ref.isFirstBuild && route != null) yield route;
+  if (!ref.isFirstBuild && route != null) {
+    yield StoreRoutes.redirect(route, ref.watch(systemKindProvider));
+  }
 });
 
 String? _parseRoute(List<String>? args) {
