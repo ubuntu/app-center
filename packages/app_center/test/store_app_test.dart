@@ -13,6 +13,7 @@ import 'package:app_center/search/search_field.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store_app.dart';
 import 'package:app_center/store/store_routes.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +65,7 @@ void main() {
       registerMockRatingsService();
       registerMockSnapdService();
       registerMockDriversService();
+      registerMockSystemKind(SystemKind.classic);
       kit = createMockPackageKitService();
 
       await tester.pumpWidget(const ProviderScope(child: StoreApp()));

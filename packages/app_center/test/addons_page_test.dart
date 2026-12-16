@@ -4,6 +4,7 @@ import 'package:app_center/addons/addons.dart';
 import 'package:app_center/constants.dart';
 import 'package:app_center/snapd/snap_launcher.dart';
 import 'package:app_center/store/store_routes.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,9 @@ void main() {
     SnapLauncher? firmwareLauncher,
     Object? firmwareError,
     bool firmwareLoading = false,
+    SystemKind systemKind = SystemKind.classic,
   }) async {
+    registerMockSystemKind(systemKind);
     final pushedRoutes = <String>[];
     await tester.pumpApp(
       (_) => ProviderScope(
@@ -85,6 +88,36 @@ void main() {
       findsNothing,
     );
     expect(find.byIcon(YaruIcons.go_next), findsNWidgets(2));
+  });
+
+  testWidgets('renders Media support tile on classic', (tester) async {
+    registerMockDriversService(available: false);
+    await pumpAddonsPage(tester);
+
+    expect(find.text(tester.l10n.addonsPageMediaSupportTitle), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+  });
+
+  group('on Core Desktop', () {
+    testWidgets('shows only the Firmware tile', (tester) async {
+      registerMockDriversService();
+      await pumpAddonsPage(tester, systemKind: SystemKind.core);
+
+      expect(find.text(tester.l10n.addonsPageFirmwareTitle), findsOneWidget);
+      expect(
+        find.text(tester.l10n.addonsPageAdditionalDriversTitle),
+        findsNothing,
+      );
+      expect(find.text(tester.l10n.addonsPageMediaSupportTitle), findsNothing);
+      expect(find.byType(Divider), findsNothing);
+    });
+
+    testWidgets('does not probe the drivers service', (tester) async {
+      final drivers = registerMockDriversService();
+      await pumpAddonsPage(tester, systemKind: SystemKind.core);
+
+      verifyNever(drivers.isAvailable());
+    });
   });
 
   testWidgets('links to the firmware updater snap when not installed', (

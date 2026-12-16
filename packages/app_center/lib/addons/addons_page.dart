@@ -4,6 +4,7 @@ import 'package:app_center/drivers/drivers.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/store/store_navigator.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
@@ -20,6 +21,7 @@ class AddonsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final showDrivers = ref.watch(driversAvailableProvider).value ?? false;
+    final showMediaSupport = ref.watch(systemKindProvider) != SystemKind.core;
     return ResponsiveLayoutScrollView(
       slivers: [
         SliverPadding(
@@ -42,13 +44,15 @@ class AddonsPage extends ConsumerWidget {
                       ),
                       const Divider(height: 1),
                     ],
-                    YaruListTile(
-                      title: Text(l10n.addonsPageMediaSupportTitle),
-                      subtitle: Text(l10n.addonsPageMediaSupportDescription),
-                      trailing: const Icon(YaruIcons.go_next),
-                      onTap: () => StoreNavigator.pushMediaSupport(context),
-                    ),
-                    const Divider(height: 1),
+                    if (showMediaSupport) ...[
+                      YaruListTile(
+                        title: Text(l10n.addonsPageMediaSupportTitle),
+                        subtitle: Text(l10n.addonsPageMediaSupportDescription),
+                        trailing: const Icon(YaruIcons.go_next),
+                        onTap: () => StoreNavigator.pushMediaSupport(context),
+                      ),
+                      const Divider(height: 1),
+                    ],
                     const _FirmwareTile(),
                   ],
                 ),
