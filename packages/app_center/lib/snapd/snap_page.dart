@@ -186,15 +186,12 @@ class _PrimaryActionButton extends ConsumerWidget {
       return const QuitToUpdateNotice();
     }
 
+    final idle = snapData.activeChangeId == null;
     final installBlocked =
-        snapData.activeChangeId == null &&
-        primaryAction == SnapAction.install &&
-        !canInstall;
+        idle && primaryAction == SnapAction.install && !canInstall;
     final button =
         (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
-          onPressed:
-              snapData.activeChangeId == null &&
-                  (primaryAction != SnapAction.install || canInstall)
+          onPressed: idle && (primaryAction != SnapAction.install || canInstall)
               ? primaryAction?.callback(
                   snapData,
                   snapViewModel,
