@@ -10,6 +10,7 @@ import 'package:app_center/ratings/ratings_model.dart';
 import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'app_details_model.g.dart';
 
@@ -94,7 +95,7 @@ class AppDetailsModel extends _$AppDetailsModel {
         acknowledgedIssues: last?.acknowledgedIssues ?? const {},
         checkingUninstall: checkingUninstall,
         identityPending: identityPending,
-        systemKind: ref.watch(systemKindProvider),
+        systemKind: getService<SystemKind>(),
       ),
     );
     return AsyncData(composition.state);

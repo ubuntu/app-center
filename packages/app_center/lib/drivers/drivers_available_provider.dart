@@ -15,6 +15,6 @@ Future<bool> driversAvailable(Ref ref) async {
   // Core Desktop has no `com.ubuntu.Drivers`, so `ubuntu-drivers-observe` has
   // nothing to connect to and a probe would only log an AppArmor denial.
   // Snap-based drivers on Core Desktop are a separate effort.
-  if (ref.watch(systemKindProvider) == SystemKind.core) return false;
+  if (getService<SystemKind>() == SystemKind.core) return false;
   return getService<DriversService>().isAvailable();
 }

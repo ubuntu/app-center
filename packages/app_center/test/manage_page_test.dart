@@ -117,7 +117,8 @@ void main() {
     refreshInhibit: RefreshInhibit(proceedTime: DateTime(1970)),
   );
 
-  final snapData = SnapData(
+  // Built on first read, after setUp registers the SystemKind it needs.
+  late final snapData = SnapData(
     name: refreshableSnaps[0].name,
     localSnap: refreshableSnaps[0],
     storeSnap: refreshableSnaps[0],

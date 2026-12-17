@@ -16,6 +16,7 @@ import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
@@ -607,14 +608,14 @@ class _FilterRow extends ConsumerWidget {
 }
 
 /// Shows [filter] after a gap, except on Core Desktop, which has only snaps.
-class _PackageTypeFilterSlot extends ConsumerWidget {
+class _PackageTypeFilterSlot extends StatelessWidget {
   const _PackageTypeFilterSlot({required this.filter});
 
   final Widget filter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(systemKindProvider) == SystemKind.core) {
+  Widget build(BuildContext context) {
+    if (getService<SystemKind>() == SystemKind.core) {
       return const SizedBox.shrink();
     }
 

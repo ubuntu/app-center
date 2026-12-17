@@ -199,6 +199,8 @@ void main() {
   });
 
   group('on core', () {
+    setUp(() => registerMockSystemKind(SystemKind.core));
+
     const resource = 'H.265 decoder|gstreamer1(decoder-video/x-h265)()(64bit)';
 
     for (final entry in {
@@ -209,7 +211,6 @@ void main() {
       test('${entry.key} opens the start page', () {
         final container = createContainer(
           overrides: [
-            systemKindProvider.overrideWithValue(SystemKind.core),
             commandLineProvider.overrideWith((ref) => entry.value),
           ],
         );
@@ -225,7 +226,6 @@ void main() {
       test('${entry.key} is unchanged', () {
         final container = createContainer(
           overrides: [
-            systemKindProvider.overrideWithValue(SystemKind.core),
             commandLineProvider.overrideWith((ref) => [entry.key]),
           ],
         );

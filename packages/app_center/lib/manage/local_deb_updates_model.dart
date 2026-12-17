@@ -54,7 +54,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
   /// Silently checks for deb updates without invalidating the UI.
   /// Only updates the state if the list of updates has changed.
   Future<void> silentUpdatesCheck() async {
-    if (ref.read(systemKindProvider) == SystemKind.core) return;
+    if (getService<SystemKind>() == SystemKind.core) return;
     await _packageKit.activateService();
     if (!_packageKit.isAvailable) return;
     ref.read(isSilentlyCheckingDebUpdatesProvider.notifier).state = true;

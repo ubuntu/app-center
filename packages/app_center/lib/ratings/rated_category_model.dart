@@ -34,7 +34,7 @@ class RatedCategoryModel extends _$RatedCategoryModel {
     CategoryList categories,
     int numberOfSnaps,
   ) async {
-    final systemKind = ref.watch(systemKindProvider);
+    final systemKind = getService<SystemKind>();
     final snaps = <Snap>[];
 
     for (final category in categories.list) {

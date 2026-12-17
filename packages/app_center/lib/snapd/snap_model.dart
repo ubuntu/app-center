@@ -7,7 +7,6 @@ import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/snapd/currently_installing_model.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/snapd/snapd_cache.dart';
-import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -26,7 +25,6 @@ class SnapModel extends _$SnapModel {
   @override
   Future<SnapData> build(String snapName) async {
     final snapd = _snapd;
-    final systemKind = ref.watch(systemKindProvider);
     final local = _getLocalSnap(snapName);
     final store = Future.sync(
       () => ref.watch(storeSnapProvider(snapName).future),
@@ -75,7 +73,6 @@ class SnapModel extends _$SnapModel {
       selectedChannel: SnapData.defaultSelectedChannel(
         localSnap,
         storeSnap,
-        systemKind: systemKind,
       ),
       hasUpdate: hasUpdate,
       hasPreviousLocalRevision: hasPrev,

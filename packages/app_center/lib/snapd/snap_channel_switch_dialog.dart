@@ -2,7 +2,6 @@ import 'package:app_center/constants.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
-import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,9 +72,7 @@ class _SwitchChannelButton extends ConsumerWidget {
                 snapData.selectedChannel !=
                     snapData.localSnap!.trackingChannel));
     final snapViewModel = ref.watch(snapModelProvider(snapData.name).notifier);
-    final canInstall = snapData.canInstallSelectedChannel(
-      ref.watch(systemKindProvider),
-    );
+    final canInstall = snapData.canInstallSelectedChannel;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -130,9 +127,7 @@ class _ChannelDropdown extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final channelText =
         '${snapData.selectedChannel} ${snapData.availableChannels![snapData.selectedChannel]!.version}';
-    final channels = snapData.installableChannels(
-      ref.watch(systemKindProvider),
-    )!;
+    final channels = snapData.installableChannels!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

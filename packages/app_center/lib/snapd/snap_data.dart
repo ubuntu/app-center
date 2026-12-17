@@ -4,6 +4,7 @@ import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:snapd/snapd.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 part 'snap_data.freezed.dart';
 
@@ -63,19 +64,21 @@ abstract class SnapData extends AppMetadata with _$SnapData {
       storeSnap != null && storeSnap!.screenshotUrls.isNotEmpty;
   Map<String, SnapChannel>? get availableChannels => storeSnap?.channels;
 
-  /// The [availableChannels] that can be installed on [systemKind].
-  Map<String, SnapChannel>? installableChannels(SystemKind systemKind) =>
-      availableChannels == null
-      ? null
-      : {
-          for (final MapEntry(key: name, value: channel)
-              in availableChannels!.entries)
-            if (channel.isInstallableOn(systemKind)) name: channel,
-        };
+  /// The [availableChannels] that can be installed on this system.
+  Map<String, SnapChannel>? get installableChannels {
+    final channels = availableChannels;
+    if (channels == null) return null;
 
-  /// Whether the [selectedChannel] can be installed on [systemKind].
-  bool canInstallSelectedChannel(SystemKind systemKind) =>
-      channelInfo?.isInstallableOn(systemKind) ?? true;
+    final systemKind = getService<SystemKind>();
+    return {
+      for (final MapEntry(key: name, value: channel) in channels.entries)
+        if (channel.isInstallableOn(systemKind)) name: channel,
+    };
+  }
+
+  /// Whether the [selectedChannel] can be installed on this system.
+  bool get canInstallSelectedChannel =>
+      channelInfo?.isInstallableOn(getService<SystemKind>()) ?? true;
 
   /// Returns true if the snap can be reverted to a previous version.
   /// Only true when an older local revision exists.
@@ -85,15 +88,13 @@ abstract class SnapData extends AppMetadata with _$SnapData {
 
   /// On [SystemKind.core], a classic default falls back to the first
   /// installable channel, if any.
-  static String? defaultSelectedChannel(
-    Snap? localSnap,
-    Snap? storeSnap, {
-    SystemKind systemKind = SystemKind.classic,
-  }) {
+  static String? defaultSelectedChannel(Snap? localSnap, Snap? storeSnap) {
     final channel = _defaultChannel(localSnap, storeSnap);
     final storeChannels = storeSnap?.channels;
-    if (storeChannels == null ||
-        (storeChannels[channel]?.isInstallableOn(systemKind) ?? true)) {
+    if (storeChannels == null) return channel;
+
+    final systemKind = getService<SystemKind>();
+    if (storeChannels[channel]?.isInstallableOn(systemKind) ?? true) {
       return channel;
     }
     return storeChannels.entries

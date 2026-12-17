@@ -114,6 +114,8 @@ void main() {
   tearDown(resetAllServices);
 
   group('entry', () {
+    setUp(() => registerMockSystemKind(SystemKind.classic));
+
     test('converts legacy data to typed references', () {
       final snapData = SnapData(
         name: 'testsnap',

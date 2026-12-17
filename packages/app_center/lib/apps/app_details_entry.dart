@@ -236,7 +236,7 @@ AppDetailsIdentityResolver appDetailsIdentityResolver(Ref ref) {
     snapd: getService<SnapdService>(),
     seenByName: (name) => ref.read(seenSnapsModelProvider).byName[name],
   );
-  final debAdapter = ref.watch(systemKindProvider) == SystemKind.core
+  final debAdapter = getService<SystemKind>() == SystemKind.core
       ? null
       : getService<DebPackageAdapter>();
   return AppDetailsIdentityResolver(

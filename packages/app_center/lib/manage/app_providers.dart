@@ -160,7 +160,7 @@ class InstalledApps extends _$InstalledApps {
     final filter = ref.read(localSnapFilterProvider).toLowerCase();
     final showSystemApps = ref.read(showLocalSystemAppsProvider);
     final sortOrder = ref.read(appSortOrderProvider);
-    final packageType = ref.read(systemKindProvider) == SystemKind.core
+    final packageType = getService<SystemKind>() == SystemKind.core
         ? PackageTypeFilter.all
         : ref.read(packageTypeFilterProvider);
 

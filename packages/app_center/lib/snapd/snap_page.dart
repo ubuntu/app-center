@@ -12,7 +12,6 @@ import 'package:app_center/snapd/snap_report.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/snapd/snapd_cache.dart';
 import 'package:app_center/store/store_app.dart';
-import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -169,9 +168,7 @@ class _PrimaryActionButton extends ConsumerWidget {
     final hasActiveChange = snapData.activeChangeId != null;
 
     final primaryAction = snapData.primaryAction(snapLauncher);
-    final canInstall = snapData.canInstallSelectedChannel(
-      ref.watch(systemKindProvider),
-    );
+    final canInstall = snapData.canInstallSelectedChannel;
 
     if (hasActiveChange) {
       return ActiveChangeStatus(

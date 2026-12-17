@@ -6,7 +6,6 @@ import 'package:mockito/mockito.dart';
 import 'package:snapd/snapd.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
-import 'test_utils.dart';
 import 'test_utils.mocks.dart';
 
 SnapdSystemInfoResponse _systemInfo({required bool onClassic}) =>
@@ -68,32 +67,6 @@ void main() {
         SystemKind.classic,
       );
       verifyNever(snapd.systemInfo());
-    });
-  });
-
-  group('system kind provider', () {
-    test('reads the registered system kind', () {
-      registerMockSystemKind(SystemKind.core);
-
-      final container = createContainer();
-
-      expect(container.read(systemKindProvider), SystemKind.core);
-    });
-
-    test('reads the classic system kind', () {
-      registerMockSystemKind(SystemKind.classic);
-
-      final container = createContainer();
-
-      expect(container.read(systemKindProvider), SystemKind.classic);
-    });
-
-    test('can be overridden', () {
-      final container = createContainer(
-        overrides: [systemKindProvider.overrideWithValue(SystemKind.core)],
-      );
-
-      expect(container.read(systemKindProvider), SystemKind.core);
     });
   });
 }

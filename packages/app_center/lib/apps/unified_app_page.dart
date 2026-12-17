@@ -26,6 +26,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
 /// Placeholder unified details page, laid out like the snap page.
@@ -284,7 +285,7 @@ class _ActionBar extends ConsumerWidget {
                 child: Text(l10n.snapActionRemoveLabel),
               ),
             if (state.formats.length > 1 &&
-                ref.watch(systemKindProvider) != SystemKind.core)
+                getService<SystemKind>() != SystemKind.core)
               YaruPopupMenuButton<void>(
                 showArrow: false,
                 semanticLabel: l10n.appMoreActionsSemanticLabel,

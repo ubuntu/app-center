@@ -25,7 +25,7 @@ final unifiedDetailsEnabledProvider = Provider.autoDispose(
 final initialRouteProvider = Provider.autoDispose((ref) {
   return StoreRoutes.redirect(
     _parseRoute(ref.watch(commandLineProvider)),
-    ref.watch(systemKindProvider),
+    getService<SystemKind>(),
   );
 });
 
@@ -35,7 +35,7 @@ final routeStreamProvider = StreamProvider.autoDispose<String?>((ref) async* {
   // The initial request is handled by initialRouteProvider. Only forward new
   // requests here so the initial page isn't pushed twice.
   if (ref.isFirstBuild || route == null) return;
-  yield StoreRoutes.redirect(route, ref.watch(systemKindProvider));
+  yield StoreRoutes.redirect(route, getService<SystemKind>());
 });
 
 String? _parseRoute(List<String>? args) {

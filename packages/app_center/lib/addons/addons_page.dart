@@ -7,6 +7,7 @@ import 'package:app_center/store/store_navigator.dart';
 import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
 class AddonsPage extends ConsumerWidget {
@@ -56,13 +57,13 @@ class AddonsPage extends ConsumerWidget {
   }
 }
 
-class _MediaSupportTile extends ConsumerWidget {
+class _MediaSupportTile extends StatelessWidget {
   const _MediaSupportTile();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     // Core Desktop has no codec installer.
-    if (ref.watch(systemKindProvider) == SystemKind.core) {
+    if (getService<SystemKind>() == SystemKind.core) {
       return const SizedBox.shrink();
     }
 

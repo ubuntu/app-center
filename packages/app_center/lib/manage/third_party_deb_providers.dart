@@ -37,7 +37,7 @@ Map<(String, String), bool> desktopEntryCache(Ref ref) => {};
 /// the regular list, which never waits for this one.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
-  if (ref.watch(systemKindProvider) == SystemKind.core) return [];
+  if (getService<SystemKind>() == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   // Watch before awaiting: `ref` can't be used once this is disposed.
   final cache = ref.watch(desktopEntryCacheProvider);
@@ -106,7 +106,7 @@ Future<List<LocalDebInfo>> thirdPartyDebPackages(Ref ref) async {
 /// changing the installed set, e.g. a removal cancelled before it did anything.
 @riverpod
 Future<List<LocalDebInfo>> thirdPartyDebs(Ref ref) async {
-  if (ref.watch(systemKindProvider) == SystemKind.core) return [];
+  if (getService<SystemKind>() == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   var debs = const <LocalDebInfo>[];
   // Subscribe before awaiting so the cleanup is registered even if this

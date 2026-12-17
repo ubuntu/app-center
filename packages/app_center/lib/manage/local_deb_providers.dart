@@ -127,7 +127,7 @@ bool reloadsInstalledPackages(Ref ref, PackageKitMutation mutation) =>
 /// was started.
 @riverpod
 Future<List<LocalDebInfo>> localDebs(Ref ref) async {
-  if (ref.watch(systemKindProvider) == SystemKind.core) return [];
+  if (getService<SystemKind>() == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   var debs = const <LocalDebInfo>[];
   // Subscribe before awaiting so a transaction ending mid-build isn't missed.

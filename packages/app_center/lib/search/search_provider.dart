@@ -17,6 +17,7 @@ import 'package:collection/collection.dart' show mergeSort;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:snapd/snapd.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 enum PackageFormat { snap, deb }
 
@@ -34,7 +35,7 @@ class PackageFormatNotifier extends Notifier<PackageFormat> {
 
   /// Lists [format]. Core Desktop has only snaps, so it stays on snaps there.
   void select(PackageFormat format) {
-    if (ref.read(systemKindProvider) == SystemKind.core) return;
+    if (getService<SystemKind>() == SystemKind.core) return;
     state = format;
   }
 }

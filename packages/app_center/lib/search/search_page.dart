@@ -11,6 +11,7 @@ import 'package:app_center/widgets/widgets.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
@@ -61,14 +62,14 @@ class SearchPage extends StatelessWidget {
 }
 
 /// Header of the search page without unified results.
-class _LegacyHeader extends ConsumerWidget {
+class _LegacyHeader extends StatelessWidget {
   const _LegacyHeader({required this.query, required this.initialCategory});
 
   final String? query;
   final SnapCategoryEnum? initialCategory;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final initialCategory = this.initialCategory;
     return Column(
@@ -102,7 +103,7 @@ class _LegacyHeader extends ConsumerWidget {
               const SizedBox(width: 24),
               Text(l10n.searchPageFilterByLabel),
               const SizedBox(width: 8),
-              ..._packageFormatMenu(ref, l10n),
+              ..._packageFormatMenu(l10n),
               Expanded(
                 child: Consumer(
                   builder: (context, ref, child) =>
@@ -130,8 +131,8 @@ class _LegacyHeader extends ConsumerWidget {
 
   /// The package format menu and the gap after it. Core Desktop has only
   /// snaps, so there is no format to pick.
-  List<Widget> _packageFormatMenu(WidgetRef ref, AppLocalizations l10n) {
-    if (ref.watch(systemKindProvider) == SystemKind.core) return const [];
+  List<Widget> _packageFormatMenu(AppLocalizations l10n) {
+    if (getService<SystemKind>() == SystemKind.core) return const [];
 
     return [
       Expanded(

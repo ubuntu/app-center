@@ -10,7 +10,7 @@ final appstreamSearchProvider =
       ref,
       query,
     ) async* {
-      if (ref.watch(systemKindProvider) == SystemKind.core) {
+      if (getService<SystemKind>() == SystemKind.core) {
         yield [];
         return;
       }
@@ -28,7 +28,7 @@ final appstreamSearchProvider =
 /// is ready instead of reporting no results.
 final appstreamResultsProvider = FutureProvider.autoDispose
     .family<List<AppstreamComponent>, String>((ref, query) async {
-      if (ref.watch(systemKindProvider) == SystemKind.core) return [];
+      if (getService<SystemKind>() == SystemKind.core) return [];
       final appstream = getService<AppstreamService>();
       await appstream.init();
       return appstream.search(query);
