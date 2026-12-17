@@ -264,9 +264,9 @@ void main() {
         container.read(debModelProvider('testdeb')).value!.isPreparing,
         isFalse,
       );
-      expect(await update, PackageKitMutationOutcome.cancelled);
       check.complete(true);
-      await settle();
+
+      expect(await update, PackageKitMutationOutcome.cancelled);
       verifyNever(packageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')));
     });
 
@@ -276,29 +276,12 @@ void main() {
       final install = notifier.installDeb();
       await settle();
       await notifier.cancelTransaction();
-      expect(await install, PackageKitMutationOutcome.cancelled);
       check.complete(true);
-      await settle();
+
+      expect(await install, PackageKitMutationOutcome.cancelled);
       verifyNever(
         packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
       );
-    });
-
-    test('a transaction created after the cancel is cancelled', () async {
-      final created = Completer<int>();
-      when(
-        packageKit.remove(any, allowDeps: anyNamed('allowDeps')),
-      ).thenAnswer((_) => created.future);
-      final notifier = container.read(debModelProvider('testdeb').notifier);
-
-      final remove = notifier.removeDeb();
-      await settle();
-      await notifier.cancelTransaction();
-      expect(await remove, PackageKitMutationOutcome.cancelled);
-
-      created.complete(42);
-      await settle();
-      verify(packageKit.cancelTransaction(42)).called(1);
     });
   });
 

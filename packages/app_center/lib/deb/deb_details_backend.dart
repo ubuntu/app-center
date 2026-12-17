@@ -308,8 +308,7 @@ PackageSourceSnapshot _debSnapshot({
       : mutation == null
       ? null
       : _mutationKind(mutation.kind);
-  // Another process changing the package says nothing about our progress.
-  final percentage = (isOwnAction ? ownMutation : mutation)?.percentage;
+  final percentage = isPreparing ? null : (ownMutation ?? mutation)?.percentage;
 
   return debSnapshotFromComponent(id, component, icon: icon).copyWith(
     installState: packageInfo == null

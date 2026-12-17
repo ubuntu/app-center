@@ -573,13 +573,11 @@ void main() {
       expect(operation.progress, isNull);
       expect(operation.cancellable, isTrue);
 
-      // The cancel doesn't wait for the trust check to return.
       await backend.cancel(container.read(_refProvider), testDebKey);
-      expect(await install, OperationOutcome.cancelled);
       expect(container.read(snapshot).value!.activeOperation, isNull);
-
       check.complete(true);
-      await settle();
+
+      expect(await install, OperationOutcome.cancelled);
       verifyNever(
         packageKit.install(any, onlyTrusted: anyNamed('onlyTrusted')),
       );
