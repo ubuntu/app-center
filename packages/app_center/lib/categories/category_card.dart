@@ -38,12 +38,12 @@ class CategoryCard extends StatelessWidget {
           onTap: onTap,
           child: ExcludeSemantics(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(category.icon(true), size: 2 * kYaruIconSize),
+                Icon(category.icon(true), size: kIconSize),
                 const SizedBox(width: kCardSpacing),
                 Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(

@@ -1,4 +1,5 @@
 import 'package:app_center/categories/categories.dart';
+import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +62,9 @@ void main() {
             find.descendant(of: surface, matching: find.byType(Material)).first,
           );
           expect(rects[index].height, first.height);
+          expect(icon.size, const Size.square(kIconSize));
+          expect(icon.top - painted.top, kCardSpacing);
+          expect(titleRect.top, icon.top);
           expect(icon.right, lessThan(titleRect.left));
           expect(titleRect.bottom, lessThan(descriptionRect.top));
           expect(painted.contains(titleRect.topLeft), isTrue);
