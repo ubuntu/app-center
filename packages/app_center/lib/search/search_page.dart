@@ -155,7 +155,12 @@ class _LegacyHeader extends StatelessWidget {
 
   Widget _categoryMenuSlot({required Widget child}) {
     if (getService<SystemKind>() == SystemKind.core) {
-      return Flexible(child: SizedBox(width: 240, child: child));
+      return Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240),
+          child: child,
+        ),
+      );
     }
     return Expanded(child: child);
   }
