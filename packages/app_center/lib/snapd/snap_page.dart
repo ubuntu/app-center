@@ -186,22 +186,33 @@ class _PrimaryActionButton extends ConsumerWidget {
       return const QuitToUpdateNotice();
     }
 
-    return (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
-      onPressed:
-          snapData.activeChangeId == null &&
-              (primaryAction != SnapAction.install || canInstall)
-          ? primaryAction?.callback(
-              snapData,
-              snapViewModel,
-              snapLauncher,
-              context,
-            )
-          : null,
-      child: Text(
-        primaryAction?.label(l10n) ?? SnapAction.open.label(l10n),
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
+    final installBlocked =
+        snapData.activeChangeId == null &&
+        primaryAction == SnapAction.install &&
+        !canInstall;
+    final button =
+        (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
+          onPressed:
+              snapData.activeChangeId == null &&
+                  (primaryAction != SnapAction.install || canInstall)
+              ? primaryAction?.callback(
+                  snapData,
+                  snapViewModel,
+                  snapLauncher,
+                  context,
+                )
+              : null,
+          child: Text(
+            primaryAction?.label(l10n) ?? SnapAction.open.label(l10n),
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+    return installBlocked
+        ? Tooltip(
+            message: l10n.appInstallClassicUnavailableTooltip,
+            child: button,
+          )
+        : button;
   }
 }
 

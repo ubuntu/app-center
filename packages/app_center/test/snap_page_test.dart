@@ -598,6 +598,10 @@ void main() {
           await pumpSnapPage(tester, snap);
 
           expect(installEnabled(tester), enabled);
+          expect(
+            find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip),
+            enabled ? findsNothing : findsOneWidget,
+          );
           // On core, the mixed snap falls back to its strict channel.
           expect(
             find.text(AppConfinement.classic.localize(tester.l10n)),

@@ -552,6 +552,10 @@ void main() {
         );
         expect(install.onPressed != null, enabled);
         expect(
+          find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip),
+          enabled ? findsNothing : findsOneWidget,
+        );
+        expect(
           find.text(AppConfinement.classic.localize(tester.l10n)),
           classicShown ? findsOneWidget : findsNothing,
         );

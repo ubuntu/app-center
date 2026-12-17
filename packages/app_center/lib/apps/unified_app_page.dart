@@ -263,13 +263,19 @@ class _ActionBar extends ConsumerWidget {
                     : null,
               )
             else if (primary != null)
-              YaruSplitButton(
-                onPressed: primary.kind == ActionKind.uninstall
-                    ? (primary.enabled ? () => unawaited(runUninstall()) : null)
-                    : run(primary),
-                child: Text(
-                  primary.kind.localize(l10n),
-                  overflow: TextOverflow.ellipsis,
+              _withDisabledTooltip(
+                primary,
+                l10n,
+                YaruSplitButton(
+                  onPressed: primary.kind == ActionKind.uninstall
+                      ? (primary.enabled
+                            ? () => unawaited(runUninstall())
+                            : null)
+                      : run(primary),
+                  child: Text(
+                    primary.kind.localize(l10n),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             for (final action in otherActions)
@@ -309,6 +315,17 @@ class _ActionBar extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _withDisabledTooltip(
+    ActionDescriptor action,
+    AppLocalizations l10n,
+    Widget button,
+  ) => action.disabledReason == DisabledReason.classicConfinement
+      ? Tooltip(
+          message: l10n.appInstallClassicUnavailableTooltip,
+          child: button,
+        )
+      : button;
 }
 
 class _InfoBar extends StatelessWidget {
