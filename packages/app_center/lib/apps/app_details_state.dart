@@ -270,6 +270,17 @@ abstract class AppDetailsIssue with _$AppDetailsIssue {
   }) = _AppDetailsIssue;
 }
 
+/// Share and report actions the data source offers for the active package.
+///
+/// The page renders these without knowing which package format produced them.
+@freezed
+abstract class ShareReport with _$ShareReport {
+  const factory ShareReport({
+    required String shareUrl,
+    required String reportSnapName,
+  }) = _ShareReport;
+}
+
 @freezed
 abstract class AppDetailsViewState with _$AppDetailsViewState {
   const factory AppDetailsViewState({
@@ -280,6 +291,8 @@ abstract class AppDetailsViewState with _$AppDetailsViewState {
     required ActionsSection actions,
     @Default([]) List<TargetGroup> targets,
     @Default([]) List<FormatOption> formats,
+    // Null when the active package has no share/report actions (e.g. debs).
+    ShareReport? shareReport,
     OperationView? operation,
     @Default([]) List<AppDetailsIssue> issues,
     // False while a loading source could still change the active package;

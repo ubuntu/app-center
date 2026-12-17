@@ -1,3 +1,4 @@
+import 'package:app_center/apps/app_link_actions.dart';
 import 'package:app_center/apps/app_page.dart';
 import 'package:app_center/apps/app_title_bar.dart';
 import 'package:app_center/constants.dart';
@@ -13,8 +14,6 @@ import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/snapd/snapd_cache.dart';
 import 'package:app_center/store/store_app.dart';
 import 'package:app_center/widgets/widgets.dart';
-import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:snapd/snapd.dart';
@@ -383,19 +382,10 @@ class _IconRow extends ConsumerWidget {
           ),
           onPressed: () {
             final navigationKey = ref.watch(materialAppNavigatorKeyProvider);
-            final snapStoreUrl = '$snapStoreBaseUrl/${snapData.name}';
-
-            ScaffoldMessenger.of(navigationKey.currentContext!).showSnackBar(
-              SnackBar(
-                content: Text(l10n.snapPageShareLinkCopiedMessage),
-              ),
+            copyLinkToClipboard(
+              navigationKey.currentContext!,
+              '$snapStoreBaseUrl/${snapData.name}',
             );
-            SemanticsService.sendAnnouncement(
-              View.of(navigationKey.currentContext!),
-              l10n.snapPageShareLinkCopiedMessage,
-              Directionality.of(navigationKey.currentContext!),
-            );
-            Clipboard.setData(ClipboardData(text: snapStoreUrl));
           },
         ),
         YaruIconButton(

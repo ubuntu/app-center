@@ -8,6 +8,7 @@ import 'package:app_center/apps/unified_app_page.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/snapd/snap_report.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -297,6 +298,73 @@ void main() {
     expect(SelectionContainer.maybeOf(install), isNull);
     final summary = tester.element(find.text('Snap summary'));
     expect(SelectionContainer.maybeOf(summary), isNotNull);
+  });
+
+  testWidgets('offers share and report for a snap', (tester) async {
+    await pumpPage(tester);
+    await finishLookup(tester);
+
+    expect(find.byIcon(YaruIcons.share), findsOneWidget);
+    expect(find.byIcon(YaruIcons.flag), findsOneWidget);
+    // Dragging over the buttons must not select anything.
+    final share = tester.element(find.byIcon(YaruIcons.share));
+    expect(SelectionContainer.maybeOf(share), isNull);
+  });
+
+  testWidgets('does not offer share or report for a deb', (tester) async {
+    // There is no link that opens a deb in App Center, and the report form
+    // only takes snaps. See #1929.
+    await pumpPage(tester, debEntry: true);
+    await finishLookup(tester, snap: false, deb: true);
+
+    expect(find.byIcon(YaruIcons.share), findsNothing);
+    expect(find.byIcon(YaruIcons.flag), findsNothing);
+  });
+
+  testWidgets('share copies the snap store link', (tester) async {
+    final clipboardCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (message) async {
+        clipboardCalls.add(message);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await pumpPage(tester);
+    await finishLookup(tester);
+
+    await tester.tap(find.byIcon(YaruIcons.share));
+    await tester.pump();
+
+    final copied = clipboardCalls.singleWhere(
+      (call) => call.method == 'Clipboard.setData',
+    );
+    expect(
+      (copied.arguments as Map)['text'],
+      'https://snapcraft.io/testsnap',
+    );
+    expect(
+      find.text(tester.l10n.snapPageShareLinkCopiedMessage),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('report opens the snap report dialog', (tester) async {
+    await pumpPage(tester);
+    await finishLookup(tester);
+
+    await tester.tap(find.byIcon(YaruIcons.flag));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(SnapReport), findsOneWidget);
   });
 
   testWidgets('selecting across page sections copies text from all of them', (

@@ -4,6 +4,7 @@ import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_labels.dart';
 import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
+import 'package:app_center/apps/app_link_actions.dart';
 import 'package:app_center/apps/app_page.dart';
 import 'package:app_center/apps/app_title_bar.dart';
 import 'package:app_center/apps/apps_utils.dart';
@@ -16,6 +17,7 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/ratings/ratings_l10n.dart';
+import 'package:app_center/snapd/snap_report.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
 import 'package:app_center/widgets/shimmer_placeholder.dart';
 import 'package:app_center/widgets/widgets.dart';
@@ -104,6 +106,14 @@ class _UnifiedAppView extends StatelessWidget {
             ],
           ],
         ),
+        actions: switch (state.shareReport) {
+          null => null,
+          final share => _IconRow(
+            shareUrl: share.shareUrl,
+            reportSnapName: share.reportSnapName,
+            title: name,
+          ),
+        },
       ),
       actionBar: _ActionBar(entry: entry, state: state),
       infoBar: _InfoBar(state: state),
@@ -131,6 +141,55 @@ class _UnifiedAppView extends StatelessWidget {
             const SizedBox(height: kSectionSpacing),
           ],
           _AdditionalInfo(state: state),
+        ],
+      ),
+    );
+  }
+}
+
+/// Share and report buttons of the title bar.
+class _IconRow extends StatelessWidget {
+  const _IconRow({
+    required this.shareUrl,
+    required this.reportSnapName,
+    required this.title,
+  });
+
+  final String shareUrl;
+  final String reportSnapName;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    // The buttons are not text content; dragging over them should not select
+    // anything.
+    return SelectionContainer.disabled(
+      child: Row(
+        children: [
+          YaruIconButton(
+            icon: Icon(
+              YaruIcons.share,
+              semanticLabel: l10n.snapPageShareSemanticLabel,
+            ),
+            onPressed: () => copyLinkToClipboard(context, shareUrl),
+          ),
+          YaruIconButton(
+            icon: Icon(
+              YaruIcons.flag,
+              semanticLabel: l10n.snapPageReportSemanticLabel,
+            ),
+            onPressed: () => unawaited(
+              showDialog<void>(
+                context: context,
+                builder: (context) => ResponsiveLayoutBuilder(
+                  builder: (context) =>
+                      SnapReport(name: title, snapName: reportSnapName),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

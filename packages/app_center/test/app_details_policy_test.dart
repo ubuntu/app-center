@@ -706,6 +706,31 @@ void main() {
     });
   });
 
+  group('share and report', () {
+    test('are offered for a snap', () {
+      final share = _compose(snap: _snap()).state.shareReport;
+
+      expect(share, isNotNull);
+      expect(share!.shareUrl, 'https://snapcraft.io/testsnap');
+      expect(share.reportSnapName, 'testsnap');
+    });
+
+    test('are not offered for a deb', () {
+      expect(_compose(deb: _deb()).state.shareReport, isNull);
+    });
+
+    test('follow the active package', () {
+      // Snap stays active even when a deb counterpart is installed.
+      final state = _compose(
+        snap: _snap(_installed),
+        deb: _deb(_installed),
+      ).state;
+
+      expect(state.activePackage.format, PackageFormat.snap);
+      expect(state.shareReport?.reportSnapName, 'testsnap');
+    });
+  });
+
   group('formats', () {
     FormatOption format(AppDetailsViewState state, PackageFormat format) =>
         state.formats.firstWhere((f) => f.format == format);
