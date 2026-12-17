@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/widgets/icon_banner.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yaru/yaru.dart';
 
 class CategoryCard extends StatelessWidget {
   const CategoryCard({required this.category, required this.onTap, super.key});
@@ -29,44 +29,30 @@ class CategoryCard extends StatelessWidget {
     final name = category.localize(l10n);
     final description = category.description(l10n);
 
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        label: '$name. $description',
-        child: YaruBanner(
-          padding: const EdgeInsets.all(kCardSpacing),
-          onTap: onTap,
-          child: ExcludeSemantics(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(category.icon(true), size: kIconSize),
-                const SizedBox(width: kCardSpacing),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: theme.textTheme.titleMedium,
-                        maxLines: _titleLines,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: _textGap),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.hintColor,
-                        ),
-                        maxLines: _descriptionLines,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return IconBanner(
+      label: '$name. $description',
+      icon: Icon(category.icon(true), size: kIconSize),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              name,
+              style: theme.textTheme.titleMedium,
+              maxLines: _titleLines,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
+            const SizedBox(height: _textGap),
+            Text(
+              description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.hintColor,
+              ),
+              maxLines: _descriptionLines,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

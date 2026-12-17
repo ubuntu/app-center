@@ -5,6 +5,7 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/ratings/ratings.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/widgets/icon_banner.dart';
 import 'package:app_center/widgets/small_banner.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:appstream/appstream.dart';
@@ -87,29 +88,15 @@ class AppCard extends StatelessWidget {
       '$summary.',
     ].join(' ');
 
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        label: cardLabel,
-        child: YaruBanner(
-          padding: const EdgeInsets.all(kCardSpacing),
-          onTap: onTap,
-          child: Flex(
-            direction: compact ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              iconWidget ?? AppIcon(iconUrl: iconUrl),
-              const SizedBox(width: kCardSpacing, height: kCardSpacing),
-              Expanded(
-                child: _AppCardBody(
-                  title: title,
-                  summary: summary,
-                  footer: footer,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return IconBanner(
+      label: cardLabel,
+      icon: iconWidget ?? AppIcon(iconUrl: iconUrl),
+      onTap: onTap,
+      compact: compact,
+      child: _AppCardBody(
+        title: title,
+        summary: summary,
+        footer: footer,
       ),
     );
   }
