@@ -119,7 +119,14 @@ class _StoreAppState extends ConsumerState<StoreApp>
   @override
   Widget build(BuildContext context) {
     ref.listen(routeStreamProvider, (prev, next) {
-      next.whenData((route) => _navigator.pushNamed(route));
+      next.whenData((route) {
+        if (route == null) {
+          _navigator.popUntil((route) => route.isFirst);
+          ref.read(yaruPageControllerProvider).index = 0;
+          return;
+        }
+        _navigator.pushNamed(route);
+      });
     });
 
     return Listener(

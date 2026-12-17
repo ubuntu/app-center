@@ -305,6 +305,10 @@
     "appConfinementStrictTooltip": "This app has limited access to your resources. You can control its permissions in the Settings app.",
     "appConfinementClassicTooltip": "This app uses classic confinement, giving full access to your resources. This is common with development apps.",
     "appConfinementUnrestrictedTooltip": "This app has full access to your resources.",
+    "appInstallClassicUnavailableTooltip": "Unrestricted apps can't be installed on Ubuntu Core Desktop. Try searching for an alternative.",
+    "@appInstallClassicUnavailableTooltip": {
+        "description": "Tooltip on the disabled Install button when the snap is classic-confined on Ubuntu Core Desktop"
+    },
     "appLicenseUnknown": "Unknown",
     "appPublishedUnknown": "Unknown",
     "appMoreActionsSemanticLabel": "More actions",

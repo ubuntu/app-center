@@ -1,11 +1,13 @@
 import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 
 import 'test_utils.dart';
 
@@ -16,6 +18,8 @@ abstract class StringCallback {
 class MockStringCallback extends Mock implements StringCallback {}
 
 void main() {
+  tearDown(resetAllServices);
+
   final mockSnapSearchProvider = createMockSnapSearchProvider({
     const SnapSearchParameters(query: 'testsn'): [
       createSnap(name: 'testsnap', title: 'Test Snap'),
@@ -123,6 +127,42 @@ void main() {
 
       expect(find.text(tester.l10n.searchFieldSnapSection), findsOneWidget);
       expect(find.text(tester.l10n.searchFieldDebSection), findsOneWidget);
+    });
+
+    testWidgets('only snap results on core', (tester) async {
+      registerMockSystemKind(SystemKind.core);
+      final appstream = createMockAppstreamService();
+      when(appstream.search(any)).thenAnswer(
+        (invocation) => mockDebSearchProvider(
+          invocation.positionalArguments.first as String,
+        ).first,
+      );
+      await tester.pumpApp(
+        (_) => ProviderScope(
+          overrides: [
+            snapSearchProvider.overrideWith(
+              (ref, searchParameters) =>
+                  mockSnapSearchProvider(searchParameters),
+            ),
+          ],
+          child: SearchField(
+            onSearch: (_) {},
+            onSnapSelected: (_) {},
+            onDebSelected: (_) {},
+            searchFocus: FocusNode(),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'testsn');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Test Snap'), findsOneWidget);
+      expect(find.text('Another Test Snap'), findsOneWidget);
+      expect(find.text('Test Sn..I mean deb'), findsNothing);
+      expect(find.text(tester.l10n.searchFieldSnapSection), findsOneWidget);
+      expect(find.text(tester.l10n.searchFieldDebSection), findsNothing);
+      verifyNever(appstream.search(any));
     });
   });
 

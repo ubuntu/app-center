@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
+import 'package:app_center/apps/apps_utils.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/unified_app_page.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -51,8 +53,10 @@ void main() {
     PackageSourceSnapshot? deb,
     bool debEntry = false,
     Widget Function(Widget child)? wrap,
+    SystemKind systemKind = SystemKind.classic,
   }) async {
     final entry = debEntry ? _debEntry : _entry;
+    registerMockSystemKind(systemKind);
     lookup = Completer();
     final backend = FakePackageDetailsBackend();
     final container = createContainer(
@@ -141,6 +145,20 @@ void main() {
     await finishLookup(tester, snap: true, deb: true);
 
     expect(find.byIcon(YaruIcons.view_more), findsOneWidget);
+  });
+
+  testWidgets('offers no package format choice on core', (tester) async {
+    await pumpPage(tester, systemKind: SystemKind.core);
+    await finishLookup(tester);
+
+    expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
+    expect(find.byIcon(YaruIcons.view_more), findsNothing);
+    expect(
+      find.text(tester.l10n.appDetailsChoosePackageFormatAction),
+      findsNothing,
+    );
+    expect(find.text(tester.l10n.appDetailsPackageFormatLabel), findsOneWidget);
+    expect(find.text(tester.l10n.managePagePackageTypeSnap), findsOneWidget);
   });
 
   testWidgets('hides a running change until decided', (tester) async {
@@ -503,6 +521,120 @@ void main() {
       expect(position.pixels, greaterThan(0));
     } finally {
       debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  // latest/stable is strict and latest/beta is classic; the first is default.
+  // On core, a classic default falls back to the first strict channel.
+  for (final (kind, channels, enabled, classicShown) in [
+    (SystemKind.core, ['latest/beta'], false, true),
+    (SystemKind.core, ['latest/beta', 'latest/stable'], true, false),
+    (SystemKind.core, ['latest/stable', 'latest/beta'], true, false),
+    (SystemKind.classic, ['latest/beta'], true, true),
+    (SystemKind.classic, ['latest/beta', 'latest/stable'], true, true),
+  ]) {
+    testWidgets(
+      'install from $channels on ${kind.name} is '
+      '${enabled ? 'enabled' : 'disabled'}',
+      (tester) async {
+        await pumpPage(
+          tester,
+          snap: createSourceSnapshot(testSnapKey, channels: channels),
+          systemKind: kind,
+        );
+        await finishLookup(tester);
+
+        final install = tester.widget<YaruSplitButton>(
+          find.ancestor(
+            of: find.text(tester.l10n.snapActionInstallLabel),
+            matching: find.byType(YaruSplitButton),
+          ),
+        );
+        expect(install.onPressed != null, enabled);
+        expect(
+          find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip),
+          enabled ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.text(AppConfinement.classic.localize(tester.l10n)),
+          classicShown ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
+  group('classic confinement tooltip stays hidden', () {
+    Finder tooltip(WidgetTester tester) =>
+        find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip);
+
+    testWidgets('when install is blocked by the other format', (tester) async {
+      await pumpPage(
+        tester,
+        snap: createSourceSnapshot(testSnapKey, channels: ['latest/beta']),
+        deb: createSourceSnapshot(
+          testDebKey,
+          installState: InstallState.installed,
+        ),
+        systemKind: SystemKind.core,
+      );
+      await finishLookup(tester, deb: true);
+
+      expect(tooltip(tester), findsNothing);
+    });
+
+    testWidgets('when the install target is unavailable', (tester) async {
+      await pumpPage(
+        tester,
+        snap: createSourceSnapshot(
+          testSnapKey,
+        ).copyWith(installCandidate: null, targets: []),
+        systemKind: SystemKind.core,
+      );
+      await finishLookup(tester);
+
+      expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
+      expect(
+        tester.widget<YaruSplitButton>(find.byType(YaruSplitButton)).onPressed,
+        isNull,
+      );
+      expect(tooltip(tester), findsNothing);
+    });
+
+    for (final withUpdate in [false, true]) {
+      testWidgets(
+        'for an installed classic-confinement snap on Core Desktop with '
+        '${withUpdate ? 'Update' : 'Open'} as the main action',
+        (tester) async {
+          await pumpPage(
+            tester,
+            snap: createSourceSnapshot(
+              testSnapKey,
+              installState: InstallState.installed,
+              installedChannel: 'latest/beta',
+              canLaunch: true,
+              withUpdate: withUpdate,
+            ),
+            systemKind: SystemKind.core,
+          );
+          await finishLookup(tester);
+
+          expect(
+            find.text(
+              withUpdate
+                  ? tester.l10n.snapActionUpdateLabel
+                  : tester.l10n.snapActionOpenLabel,
+            ),
+            findsOneWidget,
+          );
+          expect(
+            tester
+                .widget<YaruSplitButton>(find.byType(YaruSplitButton))
+                .onPressed,
+            isNotNull,
+          );
+          expect(tooltip(tester), findsNothing);
+        },
+      );
     }
   });
 }

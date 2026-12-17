@@ -16,6 +16,7 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/ratings/ratings_l10n.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
 import 'package:app_center/widgets/shimmer_placeholder.dart';
 import 'package:app_center/widgets/widgets.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
 /// Placeholder unified details page, laid out like the snap page.
@@ -261,13 +263,19 @@ class _ActionBar extends ConsumerWidget {
                     : null,
               )
             else if (primary != null)
-              YaruSplitButton(
-                onPressed: primary.kind == ActionKind.uninstall
-                    ? (primary.enabled ? () => unawaited(runUninstall()) : null)
-                    : run(primary),
-                child: Text(
-                  primary.kind.localize(l10n),
-                  overflow: TextOverflow.ellipsis,
+              _withDisabledTooltip(
+                primary,
+                l10n,
+                YaruSplitButton(
+                  onPressed: primary.kind == ActionKind.uninstall
+                      ? (primary.enabled
+                            ? () => unawaited(runUninstall())
+                            : null)
+                      : run(primary),
+                  child: Text(
+                    primary.kind.localize(l10n),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             for (final action in otherActions)
@@ -282,7 +290,8 @@ class _ActionBar extends ConsumerWidget {
                     : null,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
-            if (state.formats.length > 1)
+            if (state.formats.length > 1 &&
+                getService<SystemKind>() != SystemKind.core)
               YaruPopupMenuButton<void>(
                 showArrow: false,
                 semanticLabel: l10n.appMoreActionsSemanticLabel,
@@ -306,6 +315,17 @@ class _ActionBar extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _withDisabledTooltip(
+    ActionDescriptor action,
+    AppLocalizations l10n,
+    Widget button,
+  ) => action.disabledReason == DisabledReason.classicConfinement
+      ? Tooltip(
+          message: l10n.appInstallClassicUnavailableTooltip,
+          child: button,
+        )
+      : button;
 }
 
 class _InfoBar extends StatelessWidget {

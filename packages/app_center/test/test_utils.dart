@@ -19,6 +19,7 @@ import 'package:app_center/providers/file_system_provider.dart';
 import 'package:app_center/ratings/ratings.dart';
 import 'package:app_center/snapd/multisnap_model.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart';
@@ -587,6 +588,13 @@ MockPackageKitService createMockPackageKitService({
   registerMockService<PackageKitService>(packageKit);
   addTearDown(unregisterService<PackageKitService>);
   return packageKit;
+}
+
+/// Registers [kind] as the [SystemKind] of the system under test.
+SystemKind registerMockSystemKind(SystemKind kind) {
+  registerMockService<SystemKind>(kind);
+  addTearDown(unregisterService<SystemKind>);
+  return kind;
 }
 
 @GenerateMocks([DriversService])

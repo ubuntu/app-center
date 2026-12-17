@@ -1,3 +1,4 @@
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,7 @@ Finder findSemanticsContaining(String text) =>
 
 void main() {
   setUp(() {
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(storeSnap: snap);
     registerMockRatingsService(rating: snapRating, snapVotes: []);
   });

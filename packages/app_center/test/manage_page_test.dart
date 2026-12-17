@@ -11,6 +11,7 @@ import 'package:app_center/manage/third_party_deb_providers.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +117,8 @@ void main() {
     refreshInhibit: RefreshInhibit(proceedTime: DateTime(1970)),
   );
 
-  final snapData = SnapData(
+  // Built on first read, after setUp registers the SystemKind it needs.
+  late final snapData = SnapData(
     name: refreshableSnaps[0].name,
     localSnap: refreshableSnaps[0],
     storeSnap: refreshableSnaps[0],
@@ -124,6 +126,7 @@ void main() {
 
   late MockSnapdService snapd;
   setUp(() {
+    registerMockSystemKind(SystemKind.classic);
     snapd = registerMockSnapdService(
       localSnap: snapData.localSnap,
       storeSnap: snapData.storeSnap,
@@ -316,6 +319,7 @@ void main() {
 
   testWidgets('launch desktop snap', (tester) async {
     await resetAllServices();
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(
       installedSnaps: nonRefreshableSnaps,
     );
@@ -584,6 +588,7 @@ void main() {
 
   testWidgets('show app center update available', (tester) async {
     await resetAllServices();
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(
       localSnap: refreshableAppCenter,
       storeSnap: refreshableAppCenter,
@@ -618,6 +623,7 @@ void main() {
     'show quit to refresh label when update is available for open app',
     (tester) async {
       await resetAllServices();
+      registerMockSystemKind(SystemKind.classic);
       registerMockSnapdService(
         localSnap: refreshableOpenApp,
         storeSnap: refreshableOpenApp,
@@ -651,6 +657,7 @@ void main() {
 
   testWidgets('list deb updates on manage page', (tester) async {
     await resetAllServices();
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(installedSnaps: []);
 
     final debUpdate = createLocalDebInfo(
@@ -693,6 +700,7 @@ void main() {
     tester,
   ) async {
     await resetAllServices();
+    registerMockSystemKind(SystemKind.classic);
     // The refresh candidate from the store carries the version on offer. The
     // installed version only lives in the local snap.
     registerMockSnapdService(
@@ -726,6 +734,7 @@ void main() {
     tester,
   ) async {
     await resetAllServices();
+    registerMockSystemKind(SystemKind.classic);
     registerMockSnapdService(installedSnaps: []);
 
     final compulsoryDebWithUpdate = createLocalDebInfo(
@@ -1172,6 +1181,123 @@ void main() {
     // Verify deb update was called
     verify(mockPackageKit.update(any, onlyTrusted: anyNamed('onlyTrusted')))
         .called(1);
+  });
+
+  testWidgets('package type filter is shown on classic', (tester) async {
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          ...debProviderOverrides,
+          launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
+        ],
+        child: const ManagePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(tester.l10n.managePagePackageTypeLabel), findsOneWidget);
+  });
+
+  group('on Core Desktop', () {
+    late MockPackageKitService packageKit;
+
+    setUp(() {
+      registerMockSystemKind(SystemKind.core);
+      createMockAppstreamService(
+        components: [defaultInstalledDeb.component!],
+      );
+      packageKit = createMockPackageKitService(
+        installedPackages: [defaultInstalledDeb.packageInfo],
+        availableUpdates: [
+          PackageKitPackageEvent(
+            info: PackageKitInfo.available,
+            packageId: defaultInstalledDeb.packageInfo.packageId,
+            summary: 'update',
+          ),
+        ],
+      );
+    });
+
+    Future<void> pumpManagePage(
+      WidgetTester tester, {
+      List<Override> overrides = const [],
+    }) async {
+      await tester.pumpApp(
+        (_) => ProviderScope(
+          overrides: [
+            launchProvider.overrideWith((_, _) => createMockSnapLauncher()),
+            showLocalSystemAppsProvider.overrideWith((ref) => true),
+            ...overrides,
+          ],
+          child: const ManagePage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists only snaps and hides the package type filter', (
+      tester,
+    ) async {
+      await pumpManagePage(tester);
+
+      expect(find.snapTile('Snap with an update'), findsOneWidget);
+      expect(find.snapTile('Test Snap'), findsOneWidget);
+      expect(find.snapTile('GIMP'), findsNothing);
+      expect(
+        find.text(tester.l10n.managePageUpdatesAvailable(1)),
+        findsOneWidget,
+      );
+      expect(find.text(tester.l10n.managePagePackageTypeLabel), findsNothing);
+      verifyZeroInteractions(packageKit);
+    });
+
+    testWidgets('check for updates checks only snaps', (tester) async {
+      await pumpManagePage(tester);
+      clearInteractions(snapd);
+
+      await tester.tap(find.text(tester.l10n.managePageCheckForUpdates));
+      await tester.pumpAndSettle();
+
+      verify(snapd.find(filter: SnapFindFilter.refresh)).called(1);
+      verifyZeroInteractions(packageKit);
+    });
+
+    testWidgets('update all refreshes only snaps', (tester) async {
+      await pumpManagePage(tester);
+
+      await tester.tap(find.text(tester.l10n.managePageUpdateAllLabel));
+      await tester.pump();
+
+      verify(
+        snapd.refresh(
+          refreshableSnaps.first.name,
+          channel: anyNamed('channel'),
+          classic: anyNamed('classic'),
+        ),
+      ).called(1);
+      verifyZeroInteractions(packageKit);
+    });
+
+    testWidgets('cancel stops the snap refresh only', (tester) async {
+      await pumpManagePage(
+        tester,
+        overrides: [
+          activeChangeProvider.overrideWithBuild(
+            (_, _) => SnapdChange(id: '', spawnTime: DateTime(1970)),
+          ),
+          currentlyRefreshAllSnapsProvider.overrideWith(
+            (_) => [refreshableSnaps.first.name],
+          ),
+        ],
+      );
+
+      await tester.tap(find.text(tester.l10n.snapActionCancelLabel));
+      await tester.pumpAndSettle();
+
+      expect(find.text(tester.l10n.snapActionCancelLabel), findsNothing);
+      expect(tester.takeException(), isNull);
+      verifyZeroInteractions(packageKit);
+    });
   });
 }
 

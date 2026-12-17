@@ -7,6 +7,7 @@ import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/package_operation_coordinator.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/providers/uninstall_check_provider.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -18,6 +19,7 @@ const _entry = AppDetailsEntry.snap('testsnap');
 const _installed = InstallState.installed;
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
   tearDown(resetAllServices);
 
   late FakePackageDetailsBackend backend;

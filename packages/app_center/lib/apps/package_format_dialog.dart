@@ -215,7 +215,9 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
   }
 
   Widget _channel(FormatOption option, List<TargetOption> channels) {
-    if (option.format != PackageFormat.snap || channels.length < 2) {
+    // The default channel may be missing from channels it can't be installed from.
+    if (option.format != PackageFormat.snap ||
+        channels.every((channel) => channel.label == option.channel)) {
       return _text(option.channel);
     }
     final selected = _selectedChannels[option.sourceId] ?? option.channel;

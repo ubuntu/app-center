@@ -12,9 +12,11 @@ import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/manage_app_tile.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/snapd/currently_installing_model.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
@@ -577,8 +579,7 @@ class _FilterRow extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: searchField),
-              const SizedBox(width: kSpacing),
-              packageTypeFilter,
+              _PackageTypeFilterSlot(filter: packageTypeFilter),
             ],
           ),
           const SizedBox(height: kSpacing),
@@ -596,13 +597,31 @@ class _FilterRow extends ConsumerWidget {
     return Row(
       children: [
         Expanded(child: searchField),
-        const SizedBox(width: kSpacing),
-        packageTypeFilter,
+        _PackageTypeFilterSlot(filter: packageTypeFilter),
         const SizedBox(width: kSpacing),
         showSystemApps,
         const SizedBox(width: kSpacing),
         sortBy,
       ],
+    );
+  }
+}
+
+/// Shows [filter] after a gap, except on Core Desktop, which has only snaps.
+class _PackageTypeFilterSlot extends StatelessWidget {
+  const _PackageTypeFilterSlot({required this.filter});
+
+  final Widget filter;
+
+  @override
+  Widget build(BuildContext context) {
+    if (getService<SystemKind>() == SystemKind.core) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: kSpacing),
+      child: filter,
     );
   }
 }

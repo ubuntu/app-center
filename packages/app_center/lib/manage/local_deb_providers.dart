@@ -1,5 +1,6 @@
 import 'package:app_center/appstream/appstream.dart';
 import 'package:app_center/packagekit/packagekit.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:appstream/appstream.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -126,6 +127,7 @@ bool reloadsInstalledPackages(Ref ref, PackageKitMutation mutation) =>
 /// was started.
 @riverpod
 Future<List<LocalDebInfo>> localDebs(Ref ref) async {
+  if (getService<SystemKind>() == SystemKind.core) return [];
   final packageKit = getService<PackageKitService>();
   var debs = const <LocalDebInfo>[];
   // Subscribe before awaiting so a transaction ending mid-build isn't missed.

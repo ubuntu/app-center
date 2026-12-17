@@ -4,6 +4,7 @@ import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/multisnap_model.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +27,10 @@ const snapRating = Rating(
 );
 
 void main() {
-  setUp(() => registerMockRatingsService(rating: snapRating));
+  setUp(() {
+    registerMockRatingsService(rating: snapRating);
+    registerMockSystemKind(SystemKind.classic);
+  });
   tearDown(resetAllServices);
 
   final mockSearchProvider = createMockSnapSearchProvider({
@@ -78,6 +82,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(tester.l10n.searchPageTitle('testsn')), findsOneWidget);
+    expect(find.byType(MenuButtonBuilder<PackageFormat>), findsOneWidget);
     expect(
       find.widgetWithText(
         MenuButtonBuilder<SnapCategoryEnum?>,
@@ -85,6 +90,40 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('Test Snap'), findsOneWidget);
+    expect(find.text('Another Test Snap'), findsOneWidget);
+    expect(find.text('Yet Another Test Snap'), findsOneWidget);
+  });
+
+  testWidgets('query on core has no package format filter', (tester) async {
+    registerMockSystemKind(SystemKind.core);
+    await tester.pumpApp(
+      (_) => ProviderScope(
+        overrides: [
+          snapSearchProvider.overrideWith(
+            (ref, query) => mockSearchProvider(query),
+          ),
+        ],
+        child: const SearchPage(query: 'testsn'),
+      ),
+    );
+
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize =
+        const Size(1600, 800) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+
+    expect(find.text(tester.l10n.searchPageTitle('testsn')), findsOneWidget);
+    expect(find.byType(MenuButtonBuilder<PackageFormat>), findsNothing);
+    expect(
+      find.widgetWithText(
+        MenuButtonBuilder<SnapCategoryEnum?>,
+        tester.l10n.snapCategoryAll,
+      ),
+      findsOneWidget,
+    );
+    final category = find.byType(MenuButtonBuilder<SnapCategoryEnum?>);
+    expect(tester.getSize(category).width, lessThanOrEqualTo(240));
     expect(find.text('Test Snap'), findsOneWidget);
     expect(find.text('Another Test Snap'), findsOneWidget);
     expect(find.text('Yet Another Test Snap'), findsOneWidget);
@@ -350,18 +389,22 @@ void main() {
       ],
     });
 
+    // Debs come from [debSearch], or from the registered AppstreamService
+    // when [stubDebs] is false.
     Future<List<RouteSettings>> pumpUnifiedSearch(
       WidgetTester tester, {
       String query = 'edit',
+      bool stubDebs = true,
     }) async {
       final routes = <RouteSettings>[];
       await tester.pumpApp(
         (_) => ProviderScope(
           overrides: [
             snapSearchProvider.overrideWith((ref, query) => snapSearch(query)),
-            appstreamResultsProvider.overrideWith(
-              (ref, query) => debSearch(query).first,
-            ),
+            if (stubDebs)
+              appstreamResultsProvider.overrideWith(
+                (ref, query) => debSearch(query).first,
+              ),
           ],
           child: Navigator(
             onGenerateRoute: (settings) {
@@ -426,6 +469,22 @@ void main() {
         'Notes Deb',
         'IDE Deb',
       ]);
+    });
+
+    testWidgets('lists only snaps on core', (tester) async {
+      registerMockSystemKind(SystemKind.core);
+      final appstream = createMockAppstreamService();
+      when(
+        appstream.search(any),
+      ).thenAnswer(
+        (invocation) =>
+            debSearch(invocation.positionalArguments.first as String).first,
+      );
+
+      await pumpUnifiedSearch(tester, stubDebs: false);
+
+      expect(cardTitles(tester), ['Editor Snap', 'Writer Snap']);
+      verifyNever(appstream.search(any));
     });
 
     testWidgets('puts the filters beside the title on wide pages', (

@@ -7,6 +7,7 @@ import 'package:app_center/manage/local_snap_providers.dart';
 import 'package:app_center/manage/manage_app_data.dart';
 import 'package:app_center/manage/snap_updates_model.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,8 @@ import 'test_utils.dart';
 import 'test_utils.mocks.dart';
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
+
   group('SnapAction', () {
     testWidgets('revert action has correct label', (tester) async {
       await tester.pumpApp((context) {

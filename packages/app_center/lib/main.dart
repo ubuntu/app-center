@@ -12,6 +12,7 @@ import 'package:app_center/providers/error_stream_provider.dart';
 import 'package:app_center/ratings/ratings.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:github/github.dart';
@@ -37,16 +38,22 @@ Future<void> main(List<String> args) async {
     ),
   );
 
+  final config = ConfigService();
+  config.load();
+
   final snapd = SnapdService();
   await snapd.loadAuthorization();
+  final systemKind = await detectSystemKind(
+    snapd: snapd,
+    override: config.systemKindOverride,
+  );
+  log.info('Running on a ${systemKind.name} system');
+  registerServiceInstance(systemKind);
   registerServiceInstance(snapd);
 
   final launcher = PrivilegedDesktopLauncher();
   await launcher.connect();
   registerServiceInstance(launcher);
-
-  final config = ConfigService();
-  config.load();
 
   final ratings = RatingsService(
     RatingsClient(
@@ -61,7 +68,7 @@ Future<void> main(List<String> args) async {
   registerService(GitHub.new);
   registerService(() => GtkApplicationNotifier(args));
 
-  final appstream = AppstreamService();
+  final appstream = AppstreamService(systemKind: systemKind);
   // Explicitly ignore the future to continue while appstream is reading the
   // metadata from the disk.
   unawaited(appstream.init());
@@ -69,7 +76,7 @@ Future<void> main(List<String> args) async {
 
   registerService(PackageKitClient.new);
   registerService(
-    PackageKitService.new,
+    () => PackageKitService(systemKind: systemKind),
     dispose: (service) => service.dispose(),
   );
   registerService(

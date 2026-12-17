@@ -73,6 +73,7 @@ issue when the tests fail, and a comment on it when they pass again.
 - `RATINGS_SERVICE_URL` — ratings backend host (default: `localhost`)
 - `RATINGS_SERVICE_PORT` — ratings backend port (default: `8080`)
 - `RATINGS_SERVICE_USE_TLS` — enable TLS (default: `false`)
+- `APP_CENTER_SYSTEM_KIND` — force `classic` or `core` (Core Desktop) mode instead of detecting it from snapd (default: detected)
 
 In the snap, these are set to `ratings.ubuntu.com:443` with TLS on. See @snap/snapcraft.yaml.
 

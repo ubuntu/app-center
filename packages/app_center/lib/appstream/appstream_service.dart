@@ -5,6 +5,7 @@ import 'package:app_center/appstream/appstream_utils.dart';
 import 'package:app_center/appstream/logger.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/mapping/identifier_normalization.dart';
+import 'package:app_center/system_kind/system_kind_model.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -144,9 +145,13 @@ class _ScoredComponent {
 
 class AppstreamService {
   // TODO: cache AppstreamPool
-  AppstreamService({@visibleForTesting AppstreamPool? pool})
-    : _pool = pool ?? _createPool(),
-      _l10n = _loadL10n();
+  AppstreamService({
+    @visibleForTesting AppstreamPool? pool,
+    this._systemKind = SystemKind.classic,
+  }) : _pool = pool ?? _createPool(),
+       _l10n = _loadL10n();
+
+  final SystemKind _systemKind;
 
   final AppstreamPool _pool;
 
@@ -165,10 +170,13 @@ class AppstreamService {
     );
   }
 
-  late final Future<void> _loader = _pool.load().then((_) {
-    _populateCache();
-    _initialized = true;
-  });
+  // Core Desktop has no deb metadata, so the catalog stays empty there.
+  late final Future<void> _loader = _systemKind == SystemKind.core
+      ? Future.sync(() => _initialized = true)
+      : _pool.load().then((_) {
+          _populateCache();
+          _initialized = true;
+        });
   bool _initialized = false;
   final HashSet<_CachedComponent> _cache = HashSet<_CachedComponent>();
   final _componentsById = <String, AppstreamComponent>{};

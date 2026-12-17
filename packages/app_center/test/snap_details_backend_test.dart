@@ -7,6 +7,7 @@ import 'package:app_center/snapd/seen_snaps_model.dart';
 import 'package:app_center/snapd/snap_details_backend.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/snapd/snapd_cache.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -72,6 +73,7 @@ Snap _localSnap({
 );
 
 void main() {
+  setUp(() => registerMockSystemKind(SystemKind.classic));
   tearDown(resetAllServices);
 
   group('mapping', () {

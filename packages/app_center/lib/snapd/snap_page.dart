@@ -168,6 +168,7 @@ class _PrimaryActionButton extends ConsumerWidget {
     final hasActiveChange = snapData.activeChangeId != null;
 
     final primaryAction = snapData.primaryAction(snapLauncher);
+    final canInstall = snapData.canInstallSelectedChannel;
 
     if (hasActiveChange) {
       return ActiveChangeStatus(
@@ -185,20 +186,30 @@ class _PrimaryActionButton extends ConsumerWidget {
       return const QuitToUpdateNotice();
     }
 
-    return (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
-      onPressed: snapData.activeChangeId == null
-          ? primaryAction?.callback(
-              snapData,
-              snapViewModel,
-              snapLauncher,
-              context,
-            )
-          : null,
-      child: Text(
-        primaryAction?.label(l10n) ?? SnapAction.open.label(l10n),
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
+    final idle = snapData.activeChangeId == null;
+    final installBlocked =
+        idle && primaryAction == SnapAction.install && !canInstall;
+    final button =
+        (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
+          onPressed: idle && !installBlocked
+              ? primaryAction?.callback(
+                  snapData,
+                  snapViewModel,
+                  snapLauncher,
+                  context,
+                )
+              : null,
+          child: Text(
+            primaryAction?.label(l10n) ?? SnapAction.open.label(l10n),
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+    return installBlocked
+        ? Tooltip(
+            message: l10n.appInstallClassicUnavailableTooltip,
+            child: button,
+          )
+        : button;
   }
 }
 

@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:app_center/providers/file_system_provider.dart';
 import 'package:app_center/snapd/cache_file.dart';
 import 'package:app_center/snapd/snapd.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
@@ -51,11 +52,18 @@ mixin SnapdCache on SnapdClient {
   /// cached snaps, where available, and continues to fetch them from the store in
   /// case the cached files are missing/expired or the channel information is
   /// missing.
+  ///
+  /// On [SystemKind.core], Classic-confinement snaps are left out.
   Stream<List<Snap>> getStoreSnaps(
     List<String> names, {
     Duration expiry = const Duration(minutes: 1),
     @visibleForTesting FileSystem? fileSystem,
   }) async* {
+    final systemKind = getService<SystemKind>();
+    List<Snap> visible(Iterable<Snap?> snaps) => snaps.nonNulls
+        .where((snap) => snap.isInstallableOn(systemKind))
+        .toList();
+
     // Read and yield cached snaps
     final cacheFiles = {
       for (final name in names)
@@ -75,7 +83,7 @@ mixin SnapdCache on SnapdClient {
         ),
       ),
     );
-    yield cachedSnaps.values.nonNulls.toList();
+    yield visible(cachedSnaps.values);
 
     // Fetch and yield snaps from the store if necessary
     final writeToCache = <String, Snap>{};
@@ -85,7 +93,11 @@ mixin SnapdCache on SnapdClient {
           if ((e.value?.channels.isEmpty ?? true) ||
               !cacheFiles[e.key]!.isValidSync()) {
             try {
-              final snap = await find(name: e.key).then((r) => r.single);
+              // snapd may leave out a snap that can't be installed here.
+              final snap = await find(
+                name: e.key,
+              ).then((r) => r.singleOrNull);
+              if (snap == null) return null;
               writeToCache[e.key] = snap;
               return snap;
             } on SnapdException catch (e) {
@@ -101,7 +113,7 @@ mixin SnapdCache on SnapdClient {
         },
       ),
     );
-    yield storeSnaps.nonNulls.toList();
+    yield visible(storeSnaps);
 
     // Save fetched snaps in the cache
     for (final e in writeToCache.entries) {

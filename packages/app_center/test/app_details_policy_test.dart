@@ -6,6 +6,7 @@ import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/package_operation_coordinator.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/mapping/unified_app_identity.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center_ratings_client/app_center_ratings_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,7 @@ AppDetailsComposition _compose({
   Set<IssueId> acknowledged = const {},
   bool checkingUninstall = false,
   bool identityPending = false,
+  SystemKind systemKind = SystemKind.classic,
 }) => _policy.compose(
   AppDetailsPolicyInput(
     identity:
@@ -40,6 +42,7 @@ AppDetailsComposition _compose({
     acknowledgedIssues: acknowledged,
     checkingUninstall: checkingUninstall,
     identityPending: identityPending,
+    systemKind: systemKind,
   ),
 );
 
@@ -454,6 +457,40 @@ void main() {
       expect(binding.command?.candidateId, 'rev:2');
       expect(binding.targetCandidate, testSnapStable);
     });
+
+    // latest/beta is classic and latest/stable is strict.
+    for (final (kind, channels, target, disabledReason) in [
+      (
+        SystemKind.core,
+        ['latest/beta', 'latest/stable'],
+        'latest/stable',
+        null,
+      ),
+      (
+        SystemKind.core,
+        ['latest/beta'],
+        'latest/beta',
+        DisabledReason.classicConfinement,
+      ),
+      (
+        SystemKind.classic,
+        ['latest/beta', 'latest/stable'],
+        'latest/beta',
+        null,
+      ),
+    ]) {
+      test('install from $channels on ${kind.name} targets $target', () {
+        final composition = _compose(
+          snap: createSourceSnapshot(testSnapKey, channels: channels),
+          systemKind: kind,
+        );
+        final primary = composition.state.actions.primary!;
+        expect(primary.kind, ActionKind.install);
+        expect(primary.disabledReason, disabledReason);
+        expect(composition.bindings[primary.id]!.command?.targetId, target);
+        expect(composition.state.activePackage.channel, target);
+      });
+    }
 
     test('update is primary with open and uninstall available', () {
       final actions = _compose(

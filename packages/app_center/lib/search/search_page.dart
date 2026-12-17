@@ -6,10 +6,12 @@ import 'package:app_center/search/search.dart';
 import 'package:app_center/snapd/multisnap_model.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:app_center/widgets/widgets.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:ubuntu_widgets/ubuntu_widgets.dart';
 import 'package:yaru/yaru.dart';
 
@@ -101,25 +103,8 @@ class _LegacyHeader extends StatelessWidget {
               const SizedBox(width: 24),
               Text(l10n.searchPageFilterByLabel),
               const SizedBox(width: 8),
-              Expanded(
-                child: Consumer(
-                  builder: (context, ref, child) {
-                    return MenuButtonBuilder<PackageFormat>(
-                      values: PackageFormat.values,
-                      itemBuilder: (context, packageFormat, child) =>
-                          Text(packageFormat.localize(l10n)),
-                      onSelected: (value) =>
-                          ref.read(packageFormatProvider.notifier).state =
-                              value,
-                      child: Text(
-                        ref.watch(packageFormatProvider).localize(l10n),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
+              ..._packageFormatMenu(l10n),
+              _categoryMenuSlot(
                 child: Consumer(
                   builder: (context, ref, child) =>
                       switch (ref.watch(packageFormatProvider)) {
@@ -142,6 +127,42 @@ class _LegacyHeader extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// The package format menu and the gap after it. Core Desktop has only
+  /// snaps, so there is no format to pick.
+  List<Widget> _packageFormatMenu(AppLocalizations l10n) {
+    if (getService<SystemKind>() == SystemKind.core) return const [];
+
+    return [
+      Expanded(
+        child: Consumer(
+          builder: (context, ref, child) {
+            return MenuButtonBuilder<PackageFormat>(
+              values: PackageFormat.values,
+              itemBuilder: (context, packageFormat, child) =>
+                  Text(packageFormat.localize(l10n)),
+              onSelected: (value) =>
+                  ref.read(packageFormatProvider.notifier).select(value),
+              child: Text(ref.watch(packageFormatProvider).localize(l10n)),
+            );
+          },
+        ),
+      ),
+      const SizedBox(width: 8),
+    ];
+  }
+
+  Widget _categoryMenuSlot({required Widget child}) {
+    if (getService<SystemKind>() == SystemKind.core) {
+      return Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240),
+          child: child,
+        ),
+      );
+    }
+    return Expanded(child: child);
   }
 }
 

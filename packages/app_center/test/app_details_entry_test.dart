@@ -5,8 +5,10 @@ import 'package:app_center/deb/deb_model.dart';
 import 'package:app_center/mapping/mapping.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/snapd/snap_data.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 
 import 'test_utils.dart';
@@ -51,6 +53,11 @@ class _FakeAdapter implements PackageFormatAdapter {
   @override
   Future<PackageRuntimeState> getRuntimeState(String packageId) async =>
       const PackageRuntimeState(isInstalled: false);
+}
+
+class _FakeDebAdapter extends _FakeAdapter implements DebPackageAdapter {
+  _FakeDebAdapter(List<PackageSourceDescriptor> descriptors)
+    : super(PackageFormat.deb, descriptors);
 }
 
 class _PendingResolver extends AppDetailsIdentityResolver {
@@ -107,6 +114,8 @@ void main() {
   tearDown(resetAllServices);
 
   group('entry', () {
+    setUp(() => registerMockSystemKind(SystemKind.classic));
+
     test('converts legacy data to typed references', () {
       final snapData = SnapData(
         name: 'testsnap',
@@ -273,6 +282,62 @@ void main() {
       appDetailsIdentityProvider(const AppDetailsEntry.snap('testsnap')).future,
     );
     expect(resolved.sourceKeys, [testSnapKey, testDebKey]);
+  });
+
+  group('provider on each system kind', () {
+    late _FakeDebAdapter debs;
+
+    setUp(() {
+      final snapd = registerMockSnapdService();
+      when(
+        snapd.find(name: anyNamed('name'), scope: anyNamed('scope')),
+      ).thenAnswer(
+        (_) async => [
+          createSnap(name: 'testsnap', commonIds: ['org.test.app']),
+        ],
+      );
+      debs = _FakeDebAdapter([_debDescriptor]);
+      registerMockService<DebPackageAdapter>(debs);
+    });
+
+    Future<ResolvedAppIdentity> resolve(AppDetailsEntry entry) =>
+        createContainer()
+            .read(appDetailsIdentityResolverProvider)
+            .resolve(entry);
+
+    test('classic finds the deb counterpart', () async {
+      registerMockSystemKind(SystemKind.classic);
+      final resolved = await resolve(const AppDetailsEntry.snap('testsnap'));
+      expect(resolved.sourceKeys, [testSnapKey, testDebKey]);
+    });
+
+    test('core resolves a snap without its deb counterpart', () async {
+      registerMockSystemKind(SystemKind.core);
+      final resolved = await resolve(const AppDetailsEntry.snap('testsnap'));
+      expect(resolved.discoveryFailed, isFalse);
+      expect(resolved.sourceKeys, [testSnapKey]);
+      expect(resolved.identity.sources.map((s) => s.format), [
+        PackageFormat.snap,
+      ]);
+      expect(debs.lookups, 0);
+    });
+
+    test('core drops deb sources from given identities', () async {
+      registerMockSystemKind(SystemKind.core);
+      final resolved = await resolve(
+        AppDetailsEntry.identity(createResolvedIdentity().identity),
+      );
+      expect(resolved.sourceKeys, [testSnapKey]);
+    });
+
+    test('core finds no app for a deb entry', () async {
+      registerMockSystemKind(SystemKind.core);
+      await expectLater(
+        resolve(const AppDetailsEntry.debComponent('org.test.app')),
+        throwsA(isA<AppNotFound>()),
+      );
+      expect(debs.lookups, 0);
+    });
   });
 
   group('known identities', () {

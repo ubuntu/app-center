@@ -6,6 +6,7 @@ import 'package:app_center/manage/local_deb_providers.dart';
 import 'package:app_center/manage/logger.dart';
 import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/providers/error_stream_provider.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
@@ -53,6 +54,7 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
   /// Silently checks for deb updates without invalidating the UI.
   /// Only updates the state if the list of updates has changed.
   Future<void> silentUpdatesCheck() async {
+    if (getService<SystemKind>() == SystemKind.core) return;
     await _packageKit.activateService();
     if (!_packageKit.isAvailable) return;
     ref.read(isSilentlyCheckingDebUpdatesProvider.notifier).state = true;

@@ -4,8 +4,10 @@ import 'package:app_center/drivers/drivers.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/store/store_navigator.dart';
+import 'package:app_center/system_kind/system_kind.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
 class AddonsPage extends ConsumerWidget {
@@ -42,13 +44,7 @@ class AddonsPage extends ConsumerWidget {
                       ),
                       const Divider(height: 1),
                     ],
-                    YaruListTile(
-                      title: Text(l10n.addonsPageMediaSupportTitle),
-                      subtitle: Text(l10n.addonsPageMediaSupportDescription),
-                      trailing: const Icon(YaruIcons.go_next),
-                      onTap: () => StoreNavigator.pushMediaSupport(context),
-                    ),
-                    const Divider(height: 1),
+                    const _MediaSupportTile(),
                     const _FirmwareTile(),
                   ],
                 ),
@@ -56,6 +52,32 @@ class AddonsPage extends ConsumerWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _MediaSupportTile extends StatelessWidget {
+  const _MediaSupportTile();
+
+  @override
+  Widget build(BuildContext context) {
+    // Core Desktop has no codec installer.
+    if (getService<SystemKind>() == SystemKind.core) {
+      return const SizedBox.shrink();
+    }
+
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        YaruListTile(
+          title: Text(l10n.addonsPageMediaSupportTitle),
+          subtitle: Text(l10n.addonsPageMediaSupportDescription),
+          trailing: const Icon(YaruIcons.go_next),
+          onTap: () => StoreNavigator.pushMediaSupport(context),
+        ),
+        const Divider(height: 1),
       ],
     );
   }
