@@ -2,6 +2,7 @@ import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_state.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/package_operation_coordinator.dart';
+import 'package:app_center/constants.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,6 +135,15 @@ class _Composer {
     );
     final publisher = _field(active, (s) => s.publisher);
 
+    // Share/report are snap-store actions; debs have no equivalent. The
+    // format check lives here so the page itself stays format-agnostic.
+    final shareReport = activeKey.format == PackageFormat.snap
+        ? ShareReport(
+            shareUrl: '$snapStoreBaseUrl/${activeKey.id}',
+            reportSnapName: activeKey.id,
+          )
+        : null;
+
     final state = AppDetailsViewState(
       app: _appSection(),
       activePackage: ActivePackageSection(
@@ -165,6 +175,7 @@ class _Composer {
       actions: _actions(activeKey, snapshot),
       targets: _targets(),
       formats: _formats(),
+      shareReport: shareReport,
       operation: _operation(),
       issues: [],
     );

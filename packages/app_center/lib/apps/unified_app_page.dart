@@ -106,9 +106,14 @@ class _UnifiedAppView extends StatelessWidget {
             ],
           ],
         ),
-        actions: state.shareableSnapName == null
-            ? null
-            : _IconRow(snapName: state.shareableSnapName!, title: name),
+        actions: switch (state.shareReport) {
+          null => null,
+          final share => _IconRow(
+            shareUrl: share.shareUrl,
+            reportSnapName: share.reportSnapName,
+            title: name,
+          ),
+        },
       ),
       actionBar: _ActionBar(entry: entry, state: state),
       infoBar: _InfoBar(state: state),
@@ -144,9 +149,14 @@ class _UnifiedAppView extends StatelessWidget {
 
 /// Share and report buttons of the title bar.
 class _IconRow extends StatelessWidget {
-  const _IconRow({required this.snapName, required this.title});
+  const _IconRow({
+    required this.shareUrl,
+    required this.reportSnapName,
+    required this.title,
+  });
 
-  final String snapName;
+  final String shareUrl;
+  final String reportSnapName;
   final String title;
 
   @override
@@ -163,8 +173,7 @@ class _IconRow extends StatelessWidget {
               YaruIcons.share,
               semanticLabel: l10n.snapPageShareSemanticLabel,
             ),
-            onPressed: () =>
-                copyLinkToClipboard(context, '$snapStoreBaseUrl/$snapName'),
+            onPressed: () => copyLinkToClipboard(context, shareUrl),
           ),
           YaruIconButton(
             icon: Icon(
@@ -176,7 +185,7 @@ class _IconRow extends StatelessWidget {
                 context: context,
                 builder: (context) => ResponsiveLayoutBuilder(
                   builder: (context) =>
-                      SnapReport(name: title, snapName: snapName),
+                      SnapReport(name: title, snapName: reportSnapName),
                 ),
               ),
             ),
