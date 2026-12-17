@@ -31,12 +31,10 @@ class AllCategoriesPage extends StatelessWidget {
           };
           final cardExtent = CategoryCard.gridExtent(context);
           final rows = (categories.length / columns).ceil();
+          final rowExtent = cardExtent + kSpacingSmall;
           return CustomScrollView(
-            // Keep every card in the focus tree, including when tabbing into
-            // the directory from the opposite end of the current scroll.
-            scrollCacheExtent: ScrollCacheExtent.pixels(
-              rows * (cardExtent + kSpacingSmall) + 2 * kPagePadding,
-            ),
+            // Keep all cards mounted so Tab and Shift+Tab can enter at either end.
+            scrollCacheExtent: ScrollCacheExtent.pixels(rows * rowExtent),
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
