@@ -191,7 +191,7 @@ class _PrimaryActionButton extends ConsumerWidget {
         idle && primaryAction == SnapAction.install && !canInstall;
     final button =
         (isPrimary ? YaruSplitButton.new : YaruSplitButton.outlined.call)(
-          onPressed: idle && (primaryAction != SnapAction.install || canInstall)
+          onPressed: idle && !installBlocked
               ? primaryAction?.callback(
                   snapData,
                   snapViewModel,

@@ -602,7 +602,7 @@ void main() {
 
     for (final withUpdate in [false, true]) {
       testWidgets(
-        'for an installed classic snap on core with '
+        'for an installed classic-confinement snap on Core Desktop with '
         '${withUpdate ? 'Update' : 'Open'} as the main action',
         (tester) async {
           await pumpPage(
@@ -625,6 +625,12 @@ void main() {
                   : tester.l10n.snapActionOpenLabel,
             ),
             findsOneWidget,
+          );
+          expect(
+            tester
+                .widget<YaruSplitButton>(find.byType(YaruSplitButton))
+                .onPressed,
+            isNotNull,
           );
           expect(tooltip(tester), findsNothing);
         },

@@ -618,7 +618,7 @@ void main() {
       (true, (AppLocalizations l10n) => l10n.snapActionUpdateLabel),
     ]) {
       testWidgets(
-        'installed classic snap on core shows no install tooltip with '
+        'installed classic-confinement snap on Core Desktop shows no install tooltip with '
         '${withUpdate ? 'Update' : 'Open'} as the main action',
         (tester) async {
           registerMockSystemKind(SystemKind.core);
@@ -644,6 +644,17 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text(label(tester.l10n)), findsOneWidget);
+          expect(
+            tester
+                .widget<YaruSplitButton>(
+                  find.ancestor(
+                    of: find.text(label(tester.l10n)),
+                    matching: find.byType(YaruSplitButton),
+                  ),
+                )
+                .onPressed,
+            isNotNull,
+          );
           expect(find.text(tester.l10n.snapActionInstallLabel), findsNothing);
           expect(
             find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip),
