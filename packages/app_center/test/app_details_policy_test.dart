@@ -617,6 +617,24 @@ void main() {
       expect(byKind[ActionKind.uninstall]?.disabledReason, DisabledReason.busy);
     });
 
+    test('preparing deb operation offers cancel', () {
+      // The deb trust check runs before any transaction, so no progress.
+      final deb = createSourceSnapshot(
+        testDebKey,
+        activeOperation: const ObservedOperation(
+          kind: OperationKind.install,
+          cancellable: true,
+        ),
+      );
+      final state = _compose(
+        deb: deb,
+        operations: [_operation(testDebKey, OperationKind.install)],
+      ).state;
+      expect(state.actions.primary?.kind, ActionKind.cancel);
+      expect(state.operation?.canCancel, isTrue);
+      expect(state.operation?.progress, isNull);
+    });
+
     test('action IDs are stable across equal refreshes', () {
       final first = _compose(snap: installedSnap(withUpdate: true));
       final second = _compose(snap: installedSnap(withUpdate: true));

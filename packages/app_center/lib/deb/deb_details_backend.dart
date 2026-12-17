@@ -212,6 +212,7 @@ PackageSourceSnapshot debSnapshotFromData(
   updatePackageId: data.updatePackageId,
   activeTransactionId: data.activeTransactionId,
   activeTransactionKind: data.activeTransactionKind,
+  isPreparing: data.isPreparing,
   mutations: mutations,
   icon: icon,
   installSize: installSize,
@@ -250,6 +251,7 @@ PackageSourceSnapshot _debSnapshot({
   PackageKitPackageId? updatePackageId,
   int? activeTransactionId,
   DebTransactionKind? activeTransactionKind,
+  bool isPreparing = false,
   FieldState<ByteSize> updateSize = const FieldState<ByteSize>.unavailable(),
 }) {
   final packageId = packageInfo?.packageId;
@@ -298,12 +300,15 @@ PackageSourceSnapshot _debSnapshot({
   final ownMutation = mutations.firstWhereOrNull(
     (m) => m.transactionId == ownTransaction,
   );
-  final kind = ownTransaction != null
+  // While the trust check runs no transaction exists yet, but the action is
+  // ours and the model can already cancel it.
+  final isOwnAction = ownTransaction != null || isPreparing;
+  final kind = isOwnAction
       ? _ownOperationKind(activeTransactionKind, installed: installed)
       : mutation == null
       ? null
       : _mutationKind(mutation.kind);
-  final percentage = (ownMutation ?? mutation)?.percentage;
+  final percentage = isPreparing ? null : (ownMutation ?? mutation)?.percentage;
 
   return debSnapshotFromComponent(id, component, icon: icon).copyWith(
     installState: packageInfo == null
@@ -334,7 +339,7 @@ PackageSourceSnapshot _debSnapshot({
             kind: kind,
             targetId: packageId?.name,
             progress: percentage == null ? null : percentage / 100,
-            cancellable: ownTransaction != null,
+            cancellable: isOwnAction,
           ),
   );
 }

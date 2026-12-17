@@ -158,7 +158,9 @@ class DebModel extends _$DebModel {
   Future<void> cancelTransaction() async {
     if (state.value?.isPreparing ?? false) {
       _actionToken++;
-      state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+      state = AsyncValue.data(
+        state.value!.copyWith(isPreparing: false, activeTransactionKind: null),
+      );
       return;
     }
     if (state.value?.activeTransactionId == null) return;
@@ -233,13 +235,20 @@ class DebModel extends _$DebModel {
     }
     final token = ++_actionToken;
     bool cancelled() => token != _actionToken;
-    state = AsyncValue.data(current.copyWith(isPreparing: true));
+    state = AsyncValue.data(
+      current.copyWith(isPreparing: true, activeTransactionKind: kind),
+    );
     final int? transactionId;
     try {
       transactionId = await action(cancelled);
     } on Object {
       if (!cancelled()) {
-        state = AsyncValue.data(state.value!.copyWith(isPreparing: false));
+        state = AsyncValue.data(
+          state.value!.copyWith(
+            isPreparing: false,
+            activeTransactionKind: null,
+          ),
+        );
       }
       rethrow;
     }
