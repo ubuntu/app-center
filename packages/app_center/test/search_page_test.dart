@@ -108,6 +108,9 @@ void main() {
       ),
     );
 
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize =
+        const Size(1600, 800) * tester.view.devicePixelRatio;
     await tester.pumpAndSettle();
 
     expect(find.text(tester.l10n.searchPageTitle('testsn')), findsOneWidget);
@@ -119,6 +122,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    final category = find.byType(MenuButtonBuilder<SnapCategoryEnum?>);
+    expect(tester.getSize(category).width, lessThanOrEqualTo(240));
     expect(find.text('Test Snap'), findsOneWidget);
     expect(find.text('Another Test Snap'), findsOneWidget);
     expect(find.text('Yet Another Test Snap'), findsOneWidget);
