@@ -39,7 +39,7 @@ class CategoryCard extends StatelessWidget {
           child: ExcludeSemantics(
             child: Row(
               children: [
-                Icon(category.icon(false), size: kIconSize),
+                Icon(category.icon(true), size: 2 * kYaruIconSize),
                 const SizedBox(width: kCardSpacing),
                 Expanded(
                   child: Column(

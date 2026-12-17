@@ -241,34 +241,33 @@ enum SnapCategoryEnum {
     _ => l10n.snapCategoryDefaultButtonLabel,
   };
 
-  IconData icon(bool selected) => switch (this) {
+  IconData icon(bool filled) => switch (this) {
     artAndDesign =>
-      selected ? YaruIcons.rule_and_pen_filled : YaruIcons.rule_and_pen,
-    booksAndReference => selected ? YaruIcons.book_filled : YaruIcons.book,
-    development => selected ? YaruIcons.wrench_filled : YaruIcons.wrench,
-    devicesAndIot => selected ? YaruIcons.chip_filled : YaruIcons.chip,
-    education => selected ? YaruIcons.education_filled : YaruIcons.education,
+      filled ? YaruIcons.rule_and_pen_filled : YaruIcons.rule_and_pen,
+    booksAndReference => filled ? YaruIcons.book_filled : YaruIcons.book,
+    development => filled ? YaruIcons.wrench_filled : YaruIcons.wrench,
+    devicesAndIot => filled ? YaruIcons.chip_filled : YaruIcons.chip,
+    education => filled ? YaruIcons.education_filled : YaruIcons.education,
     entertainment =>
-      selected ? YaruIcons.television_filled : YaruIcons.television,
-    featured => selected ? YaruIcons.star_filled : YaruIcons.star,
+      filled ? YaruIcons.television_filled : YaruIcons.television,
+    featured => filled ? YaruIcons.star_filled : YaruIcons.star,
     finance => YaruIcons.calculator,
-    games => selected ? YaruIcons.games_filled : YaruIcons.games,
-    healthAndFitness => selected ? YaruIcons.health_filled : YaruIcons.health,
+    games => filled ? YaruIcons.games_filled : YaruIcons.games,
+    healthAndFitness => filled ? YaruIcons.health_filled : YaruIcons.health,
     musicAndAudio => YaruIcons.headphones,
-    newsAndWeather => selected ? YaruIcons.storm_filled : YaruIcons.storm,
+    newsAndWeather => filled ? YaruIcons.storm_filled : YaruIcons.storm,
     personalisation =>
-      selected
+      filled
           ? YaruIcons.desktop_appearance_filled
           : YaruIcons.desktop_appearance,
     photoAndVideo =>
-      selected ? YaruIcons.camera_photo_filed : YaruIcons.camera_photo,
-    productivity => selected ? YaruIcons.clock_filled : YaruIcons.clock,
-    science => selected ? YaruIcons.beaker_filled : YaruIcons.beaker,
-    security => selected ? YaruIcons.shield_filled : YaruIcons.shield,
-    serverAndCloud => selected ? YaruIcons.cloud_filled : YaruIcons.cloud,
-    social => selected ? YaruIcons.chat_text_filled : YaruIcons.chat_text,
-    utilities =>
-      selected ? YaruIcons.swiss_knife_filled : YaruIcons.swiss_knife,
+      filled ? YaruIcons.camera_photo_filed : YaruIcons.camera_photo,
+    productivity => filled ? YaruIcons.clock_filled : YaruIcons.clock,
+    science => filled ? YaruIcons.beaker_filled : YaruIcons.beaker,
+    security => filled ? YaruIcons.shield_filled : YaruIcons.shield,
+    serverAndCloud => filled ? YaruIcons.cloud_filled : YaruIcons.cloud,
+    social => filled ? YaruIcons.chat_text_filled : YaruIcons.chat_text,
+    utilities => filled ? YaruIcons.swiss_knife_filled : YaruIcons.swiss_knife,
     _ => YaruIcons.application,
   };
 
