@@ -68,62 +68,46 @@ extension WidgetTesterX on WidgetTester {
     Locale? locale,
     Size? viewport,
     TextScaler? textScaler,
-  }) => _pumpTestApp(
-    builder,
-    theme: theme,
-    locale: locale,
-    viewport: viewport,
-    textScaler: textScaler,
-  );
-
-  /// Like [pumpApp], but places the [ProviderScope] above [MaterialApp] so
-  /// that widgets pushed onto the root [Navigator] (e.g. via `showDialog`)
-  /// can still find providers. Use this when the widget under test opens a
-  /// dialog that reads/watches providers.
-  Future<void> pumpScopedApp(
-    WidgetBuilder builder, {
-    ThemeData? theme,
-    Locale? locale,
-    Size? viewport,
-    TextScaler? textScaler,
-  }) => _pumpTestApp(
-    builder,
-    theme: theme,
-    locale: locale,
-    viewport: viewport,
-    textScaler: textScaler,
-    scoped: true,
-  );
-
-  Future<void> _pumpTestApp(
-    WidgetBuilder builder, {
-    ThemeData? theme,
-    Locale? locale,
-    Size? viewport,
-    TextScaler? textScaler,
-    bool scoped = false,
   }) {
     // Default to the intended minimum size of the window.
     view.physicalSize =
         (viewport ?? const Size(854, 654)) * view.devicePixelRatio;
     if (viewport != null) addTearDown(view.resetPhysicalSize);
-    final app = MaterialApp(
-      theme: theme ?? ThemeData(fontFamily: 'UbuntuRegular'),
-      locale: locale,
-      supportedLocales: locale == null
-          ? const [Locale('en', 'US')]
-          : supportedLocales,
-      localizationsDelegates: localizationsDelegates,
-      builder: textScaler == null
-          ? null
-          : (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-              child: child!,
-            ),
-      home: Scaffold(body: Builder(builder: builder)),
-    );
     return pumpWidget(
-      scoped ? ProviderScope(retry: (_, _) => null, child: app) : app,
+      MaterialApp(
+        theme: theme ?? ThemeData(fontFamily: 'UbuntuRegular'),
+        locale: locale,
+        supportedLocales: locale == null
+            ? const [Locale('en', 'US')]
+            : supportedLocales,
+        localizationsDelegates: localizationsDelegates,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+        home: Scaffold(body: Builder(builder: builder)),
+      ),
+    );
+  }
+
+  /// Like [pumpApp], but places the [ProviderScope] above [MaterialApp] so
+  /// that widgets pushed onto the root [Navigator] (e.g. via `showDialog`)
+  /// can still find providers. Use this when the widget under test opens a
+  /// dialog that reads/watches providers.
+  Future<void> pumpScopedApp(WidgetBuilder builder) async {
+    view.physicalSize =
+        (const Size(800, 600) + const Offset(54, 54)) * view.devicePixelRatio;
+    return pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        child: MaterialApp(
+          theme: ThemeData(fontFamily: 'UbuntuRegular'),
+          localizationsDelegates: localizationsDelegates,
+          home: Scaffold(body: Builder(builder: builder)),
+        ),
+      ),
     );
   }
 }
