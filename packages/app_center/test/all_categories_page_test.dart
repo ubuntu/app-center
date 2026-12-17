@@ -1,4 +1,5 @@
 import 'package:app_center/categories/categories.dart';
+import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
 import 'package:app_center/store/store_app.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +195,12 @@ void _directoryTests() {
     expect(names, isNot([...names]..sort()));
   });
 
-  for (final (width, columns) in [(868.0, 2), (869.0, 3), (1469.0, 4)]) {
+  for (final (width, columns) in [
+    (868.0, 2),
+    (869.0, 3),
+    (1469.0, 4),
+    (2000.0, 4),
+  ]) {
     testWidgets('lays out $columns columns at pane width $width', (
       tester,
     ) async {
@@ -217,11 +223,14 @@ void _directoryTests() {
           .toList();
       expect(firstRow, hasLength(columns));
       final heading = tester.getRect(find.text(tester.l10n.snapCategoryAll));
-      expect(heading.left, 24);
-      expect(heading.top, 24);
-      expect(first.left, heading.left);
-      expect(first.top - heading.bottom, 24);
-      expect(width - firstRow.last.right, closeTo(24, 0.001));
+      final gutter = ResponsiveLayout.paddingOf(
+        tester.element(cards.first),
+      ).left;
+      expect(heading.left, gutter);
+      expect(heading.top, kPagePadding);
+      expect(first.left, gutter + kCardMargin);
+      expect(first.top - heading.bottom, kPagePadding + kCardMargin);
+      expect(width - firstRow.last.right, closeTo(gutter + kCardMargin, 0.001));
       expect(firstRow[1].left - first.right, closeTo(16, 0.001));
       expect(paintedRects[columns].top - first.bottom, 16);
       for (final rect in paintedRects) {

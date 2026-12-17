@@ -29,6 +29,9 @@ class AllCategoriesPage extends StatelessWidget {
             ResponsiveLayoutType.medium => 3,
             ResponsiveLayoutType.large => 4,
           };
+          // The pane can be narrower than the smallest content width.
+          final insets = ResponsiveLayout.paddingOf(context);
+          final padding = insets.isNonNegative ? insets : EdgeInsets.zero;
           final cardExtent = CategoryCard.gridExtent(context);
           final rows = (categories.length / columns).ceil();
           final rowExtent = cardExtent + kSpacingSmall;
@@ -38,12 +41,9 @@ class AllCategoriesPage extends StatelessWidget {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    kPagePadding,
-                    kPagePadding,
-                    kPagePadding,
-                    kPagePadding - kCardMargin,
-                  ),
+                  padding:
+                      padding +
+                      const EdgeInsets.symmetric(vertical: kPagePadding),
                   child: Semantics(
                     header: true,
                     child: Text(
@@ -54,13 +54,7 @@ class AllCategoriesPage extends StatelessWidget {
                 ),
               ),
               SliverPadding(
-                // YaruBanner's Card supplies the last 4 px of the outer gutter.
-                padding: const EdgeInsets.fromLTRB(
-                  kPagePadding - kCardMargin,
-                  0,
-                  kPagePadding - kCardMargin,
-                  kPagePadding - kCardMargin,
-                ),
+                padding: padding + const EdgeInsets.only(bottom: kPagePadding),
                 sliver: SliverGrid.list(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
