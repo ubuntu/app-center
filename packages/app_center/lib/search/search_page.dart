@@ -104,7 +104,7 @@ class _LegacyHeader extends StatelessWidget {
               Text(l10n.searchPageFilterByLabel),
               const SizedBox(width: 8),
               ..._packageFormatMenu(l10n),
-              Expanded(
+              _categoryMenuSlot(
                 child: Consumer(
                   builder: (context, ref, child) =>
                       switch (ref.watch(packageFormatProvider)) {
@@ -151,6 +151,13 @@ class _LegacyHeader extends StatelessWidget {
       ),
       const SizedBox(width: 8),
     ];
+  }
+
+  Widget _categoryMenuSlot({required Widget child}) {
+    if (getService<SystemKind>() == SystemKind.core) {
+      return Flexible(child: SizedBox(width: 240, child: child));
+    }
+    return Expanded(child: child);
   }
 }
 
