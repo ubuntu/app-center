@@ -21,7 +21,6 @@ class AddonsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final showDrivers = ref.watch(driversAvailableProvider).value ?? false;
-    final showMediaSupport = ref.watch(systemKindProvider) != SystemKind.core;
     return ResponsiveLayoutScrollView(
       slivers: [
         SliverPadding(
@@ -44,15 +43,7 @@ class AddonsPage extends ConsumerWidget {
                       ),
                       const Divider(height: 1),
                     ],
-                    if (showMediaSupport) ...[
-                      YaruListTile(
-                        title: Text(l10n.addonsPageMediaSupportTitle),
-                        subtitle: Text(l10n.addonsPageMediaSupportDescription),
-                        trailing: const Icon(YaruIcons.go_next),
-                        onTap: () => StoreNavigator.pushMediaSupport(context),
-                      ),
-                      const Divider(height: 1),
-                    ],
+                    const _MediaSupportTile(),
                     const _FirmwareTile(),
                   ],
                 ),
@@ -60,6 +51,32 @@ class AddonsPage extends ConsumerWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _MediaSupportTile extends ConsumerWidget {
+  const _MediaSupportTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Core Desktop has no codec installer.
+    if (ref.watch(systemKindProvider) == SystemKind.core) {
+      return const SizedBox.shrink();
+    }
+
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        YaruListTile(
+          title: Text(l10n.addonsPageMediaSupportTitle),
+          subtitle: Text(l10n.addonsPageMediaSupportDescription),
+          trailing: const Icon(YaruIcons.go_next),
+          onTap: () => StoreNavigator.pushMediaSupport(context),
+        ),
+        const Divider(height: 1),
       ],
     );
   }

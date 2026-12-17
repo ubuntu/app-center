@@ -460,8 +460,6 @@ class _FilterRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final compact =
         ResponsiveLayout.of(context).type == ResponsiveLayoutType.small;
-    final showPackageTypeFilter =
-        ref.watch(systemKindProvider) != SystemKind.core;
 
     final searchField = Semantics(
       container: true,
@@ -580,10 +578,7 @@ class _FilterRow extends ConsumerWidget {
           Row(
             children: [
               Expanded(child: searchField),
-              if (showPackageTypeFilter) ...[
-                const SizedBox(width: kSpacing),
-                packageTypeFilter,
-              ],
+              _PackageTypeFilterSlot(filter: packageTypeFilter),
             ],
           ),
           const SizedBox(height: kSpacing),
@@ -601,15 +596,31 @@ class _FilterRow extends ConsumerWidget {
     return Row(
       children: [
         Expanded(child: searchField),
-        if (showPackageTypeFilter) ...[
-          const SizedBox(width: kSpacing),
-          packageTypeFilter,
-        ],
+        _PackageTypeFilterSlot(filter: packageTypeFilter),
         const SizedBox(width: kSpacing),
         showSystemApps,
         const SizedBox(width: kSpacing),
         sortBy,
       ],
+    );
+  }
+}
+
+/// Shows [filter] after a gap, except on Core Desktop, which has only snaps.
+class _PackageTypeFilterSlot extends ConsumerWidget {
+  const _PackageTypeFilterSlot({required this.filter});
+
+  final Widget filter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(systemKindProvider) == SystemKind.core) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: kSpacing),
+      child: filter,
     );
   }
 }

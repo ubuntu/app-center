@@ -70,7 +70,6 @@ class _LegacyHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final isCore = ref.watch(systemKindProvider) == SystemKind.core;
     final initialCategory = this.initialCategory;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,27 +102,7 @@ class _LegacyHeader extends ConsumerWidget {
               const SizedBox(width: 24),
               Text(l10n.searchPageFilterByLabel),
               const SizedBox(width: 8),
-              // Core Desktop has only snaps, so there is no format to pick.
-              if (!isCore) ...[
-                Expanded(
-                  child: Consumer(
-                    builder: (context, ref, child) {
-                      return MenuButtonBuilder<PackageFormat>(
-                        values: PackageFormat.values,
-                        itemBuilder: (context, packageFormat, child) =>
-                            Text(packageFormat.localize(l10n)),
-                        onSelected: (value) => ref
-                            .read(packageFormatProvider.notifier)
-                            .select(value),
-                        child: Text(
-                          ref.watch(packageFormatProvider).localize(l10n),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
+              ..._packageFormatMenu(ref, l10n),
               Expanded(
                 child: Consumer(
                   builder: (context, ref, child) =>
@@ -147,6 +126,30 @@ class _LegacyHeader extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  /// The package format menu and the gap after it. Core Desktop has only
+  /// snaps, so there is no format to pick.
+  List<Widget> _packageFormatMenu(WidgetRef ref, AppLocalizations l10n) {
+    if (ref.watch(systemKindProvider) == SystemKind.core) return const [];
+
+    return [
+      Expanded(
+        child: Consumer(
+          builder: (context, ref, child) {
+            return MenuButtonBuilder<PackageFormat>(
+              values: PackageFormat.values,
+              itemBuilder: (context, packageFormat, child) =>
+                  Text(packageFormat.localize(l10n)),
+              onSelected: (value) =>
+                  ref.read(packageFormatProvider.notifier).select(value),
+              child: Text(ref.watch(packageFormatProvider).localize(l10n)),
+            );
+          },
+        ),
+      ),
+      const SizedBox(width: 8),
+    ];
   }
 }
 
