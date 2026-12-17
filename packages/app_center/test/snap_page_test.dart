@@ -613,6 +613,46 @@ void main() {
       );
     }
 
+    for (final (withUpdate, label) in [
+      (false, (AppLocalizations l10n) => l10n.snapActionOpenLabel),
+      (true, (AppLocalizations l10n) => l10n.snapActionUpdateLabel),
+    ]) {
+      testWidgets(
+        'installed classic snap on core shows no install tooltip with '
+        '${withUpdate ? 'Update' : 'Open'} as the main action',
+        (tester) async {
+          registerMockSystemKind(SystemKind.core);
+          registerMockSnapdService(
+            localSnap: classicSnap,
+            storeSnap: classicSnap,
+            refreshableSnaps: [if (withUpdate) classicSnap],
+          );
+          final container = createContainer(
+            overrides: [
+              launchProvider.overrideWith(
+                (ref, arg) => createMockSnapLauncher(isLaunchable: true),
+              ),
+            ],
+          );
+          await tester.pumpApp(
+            (_) => UncontrolledProviderScope(
+              container: container,
+              child: SnapPage(snapName: classicSnap.name),
+            ),
+          );
+          await container.read(snapModelProvider(classicSnap.name).future);
+          await tester.pumpAndSettle();
+
+          expect(find.text(label(tester.l10n)), findsOneWidget);
+          expect(find.text(tester.l10n.snapActionInstallLabel), findsNothing);
+          expect(
+            find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip),
+            findsNothing,
+          );
+        },
+      );
+    }
+
     testWidgets(
       'mixed snap installs its strict channel from the page on core',
       (

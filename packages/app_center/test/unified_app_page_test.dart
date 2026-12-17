@@ -562,4 +562,73 @@ void main() {
       },
     );
   }
+
+  group('classic confinement tooltip stays hidden', () {
+    Finder tooltip(WidgetTester tester) =>
+        find.byTooltip(tester.l10n.appInstallClassicUnavailableTooltip);
+
+    testWidgets('when install is blocked by the other format', (tester) async {
+      await pumpPage(
+        tester,
+        snap: createSourceSnapshot(testSnapKey, channels: ['latest/beta']),
+        deb: createSourceSnapshot(
+          testDebKey,
+          installState: InstallState.installed,
+        ),
+        systemKind: SystemKind.core,
+      );
+      await finishLookup(tester, deb: true);
+
+      expect(tooltip(tester), findsNothing);
+    });
+
+    testWidgets('when the install target is unavailable', (tester) async {
+      await pumpPage(
+        tester,
+        snap: createSourceSnapshot(
+          testSnapKey,
+        ).copyWith(installCandidate: null, targets: []),
+        systemKind: SystemKind.core,
+      );
+      await finishLookup(tester);
+
+      expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
+      expect(
+        tester.widget<YaruSplitButton>(find.byType(YaruSplitButton)).onPressed,
+        isNull,
+      );
+      expect(tooltip(tester), findsNothing);
+    });
+
+    for (final withUpdate in [false, true]) {
+      testWidgets(
+        'for an installed classic snap on core with '
+        '${withUpdate ? 'Update' : 'Open'} as the main action',
+        (tester) async {
+          await pumpPage(
+            tester,
+            snap: createSourceSnapshot(
+              testSnapKey,
+              installState: InstallState.installed,
+              installedChannel: 'latest/beta',
+              canLaunch: true,
+              withUpdate: withUpdate,
+            ),
+            systemKind: SystemKind.core,
+          );
+          await finishLookup(tester);
+
+          expect(
+            find.text(
+              withUpdate
+                  ? tester.l10n.snapActionUpdateLabel
+                  : tester.l10n.snapActionOpenLabel,
+            ),
+            findsOneWidget,
+          );
+          expect(tooltip(tester), findsNothing);
+        },
+      );
+    }
+  });
 }
