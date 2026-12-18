@@ -29,30 +29,35 @@ class CategoryCard extends StatelessWidget {
     final name = category.localize(l10n);
     final description = category.description(l10n);
 
-    return IconBanner(
-      label: '$name. $description',
-      icon: Icon(category.icon(true), size: kIconSize),
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: theme.textTheme.titleMedium,
-              maxLines: _titleLines,
-              overflow: TextOverflow.ellipsis,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: '$name. $description',
+        child: IconBanner(
+          icon: Icon(category.icon(true), size: kIconSize),
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: _titleLines,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: _textGap),
+                Text(
+                  description,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.hintColor,
+                  ),
+                  maxLines: _descriptionLines,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-            const SizedBox(height: _textGap),
-            Text(
-              description,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.hintColor,
-              ),
-              maxLines: _descriptionLines,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+          ),
         ),
       ),
     );

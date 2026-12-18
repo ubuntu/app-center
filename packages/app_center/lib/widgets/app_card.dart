@@ -88,15 +88,20 @@ class AppCard extends StatelessWidget {
       '$summary.',
     ].join(' ');
 
-    return IconBanner(
-      label: cardLabel,
-      icon: iconWidget ?? AppIcon(iconUrl: iconUrl),
-      onTap: onTap,
-      compact: compact,
-      child: _AppCardBody(
-        title: title,
-        summary: summary,
-        footer: footer,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: cardLabel,
+        child: IconBanner(
+          icon: iconWidget ?? AppIcon(iconUrl: iconUrl),
+          onTap: onTap,
+          compact: compact,
+          child: _AppCardBody(
+            title: title,
+            summary: summary,
+            footer: footer,
+          ),
+        ),
       ),
     );
   }
