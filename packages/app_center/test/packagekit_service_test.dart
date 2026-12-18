@@ -1071,6 +1071,24 @@ void main() {
     ).called(1);
   });
 
+  test('updateAllPackages without the trusted-only flag', () async {
+    final mockTransaction = createMockPackageKitTransaction();
+    final packageKit = PackageKitService(
+      dbus: createMockDbusClient(),
+      client: createMockPackageKitClient(transaction: mockTransaction),
+      fs: MemoryFileSystem.test(),
+    );
+    await packageKit.activateService();
+    const packages = [
+      PackageKitPackageId(name: 'foo', version: '1.0'),
+      PackageKitPackageId(name: 'bar', version: '2.0'),
+    ];
+    await packageKit.updateAllPackages(packages, onlyTrusted: false);
+    verify(
+      mockTransaction.updatePackages(packages, transactionFlags: {}),
+    ).called(1);
+  });
+
   group('isTrusted', () {
     const package = PackageKitPackageId(name: 'foo', version: '1.0');
 
@@ -1094,7 +1112,7 @@ void main() {
         ),
       );
       addTearDown(packageKit.dispose);
-      expect(await packageKit.isTrusted(package), isFalse);
+      expect(await packageKit.isTrusted([package]), isFalse);
     });
 
     test('is true when every planned package is trusted', () async {
@@ -1110,7 +1128,7 @@ void main() {
         ),
       );
       addTearDown(packageKit.dispose);
-      expect(await packageKit.isTrusted(package), isTrue);
+      expect(await packageKit.isTrusted([package]), isTrue);
     });
 
     test('is true when the simulation fails', () async {
@@ -1118,7 +1136,7 @@ void main() {
         createMockPackageKitTransaction(exit: PackageKitExit.failed),
       );
       addTearDown(packageKit.dispose);
-      expect(await packageKit.isTrusted(package), isTrue);
+      expect(await packageKit.isTrusted([package]), isTrue);
     });
 
     test('does not publish a failed simulation to the error stream', () async {
@@ -1138,7 +1156,7 @@ void main() {
       final sub = packageKit.errorStream.listen(errors.add);
       addTearDown(sub.cancel);
 
-      expect(await packageKit.isTrusted(package), isTrue);
+      expect(await packageKit.isTrusted([package]), isTrue);
       await Future<void>.delayed(Duration.zero);
       expect(errors, isEmpty);
     });

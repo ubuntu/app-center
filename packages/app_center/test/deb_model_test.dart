@@ -186,7 +186,7 @@ void main() {
     // Only the candidate is reported as untrusted.
     when(packageKit.isTrusted(any)).thenAnswer((_) async => false);
     when(
-      packageKit.isTrusted(installed.packageId),
+      packageKit.isTrusted([installed.packageId]),
     ).thenAnswer((_) async => true);
     createMockAppstreamService(component: component);
     final container = ProviderContainer();
@@ -195,7 +195,7 @@ void main() {
 
     await container.read(debModelProvider('testdeb').notifier).updateDeb();
 
-    verify(packageKit.isTrusted(candidate)).called(1);
+    verify(packageKit.isTrusted([candidate])).called(1);
     verify(packageKit.update(candidate, onlyTrusted: false)).called(1);
     verifyNever(
       packageKit.update(
