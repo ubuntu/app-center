@@ -132,19 +132,27 @@ class ResponsiveLayoutBuilder extends StatelessWidget {
 }
 
 class ResponsiveLayoutScrollView extends StatelessWidget {
-  const ResponsiveLayoutScrollView({super.key, this.slivers = const []});
+  const ResponsiveLayoutScrollView({
+    super.key,
+    this.slivers = const [],
+    this.scrollCacheExtent,
+  });
 
   final List<Widget> slivers;
+  final ScrollCacheExtent? scrollCacheExtent;
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayoutBuilder(
       builder: (context) {
+        // A pane narrower than the smallest content width needs no gutters.
+        final padding = ResponsiveLayout.paddingOf(context);
         return CustomScrollView(
+          scrollCacheExtent: scrollCacheExtent,
           slivers: slivers
               .map(
                 (s) => SliverPadding(
-                  padding: ResponsiveLayout.paddingOf(context),
+                  padding: padding.isNonNegative ? padding : EdgeInsets.zero,
                   sliver: s,
                 ),
               )

@@ -20,42 +20,39 @@ class AllCategoriesPage extends StatelessWidget {
     final categories = SnapCategoryEnum.values.where(
       (category) => !category.hidden,
     );
+    const minColumns = 2;
+    final maxRows = (categories.length / minColumns).ceil();
+    final cardExtent = CategoryCard.gridExtent(context);
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
-      child: ResponsiveLayoutBuilder(
-        builder: (context) {
-          final columns = switch (ResponsiveLayout.of(context).type) {
-            ResponsiveLayoutType.small => 2,
-            ResponsiveLayoutType.medium => 3,
-            ResponsiveLayoutType.large => 4,
-          };
-          // The pane can be narrower than the smallest content width.
-          final insets = ResponsiveLayout.paddingOf(context);
-          final padding = insets.isNonNegative ? insets : EdgeInsets.zero;
-          final cardExtent = CategoryCard.gridExtent(context);
-          final rows = (categories.length / columns).ceil();
-          final rowExtent = cardExtent + kSpacingSmall;
-          return CustomScrollView(
-            // Keep all cards mounted so Tab and Shift+Tab can enter at either end.
-            scrollCacheExtent: ScrollCacheExtent.pixels(rows * rowExtent),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding:
-                      padding +
-                      const EdgeInsets.symmetric(vertical: kPagePadding),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      label(context),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
+      child: ResponsiveLayoutScrollView(
+        // Cache the tallest layout so Tab and Shift+Tab can enter at either end.
+        scrollCacheExtent: ScrollCacheExtent.pixels(
+          maxRows * (cardExtent + kSpacingSmall),
+        ),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: kPagePadding),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  label(context),
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
-              SliverPadding(
-                padding: padding + const EdgeInsets.only(bottom: kPagePadding),
-                sliver: SliverGrid.list(
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: kPagePadding),
+            sliver: Builder(
+              builder: (context) {
+                final columns = switch (ResponsiveLayout.of(context).type) {
+                  ResponsiveLayoutType.small => minColumns,
+                  ResponsiveLayoutType.medium => 3,
+                  ResponsiveLayoutType.large => 4,
+                };
+                return SliverGrid.list(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     mainAxisExtent: cardExtent,
@@ -64,15 +61,13 @@ class AllCategoriesPage extends StatelessWidget {
                   ),
                   children: [
                     for (final category in categories)
-                      _DirectoryCard(
-                        category: category,
-                      ),
+                      _DirectoryCard(category: category),
                   ],
-                ),
-              ),
-            ],
-          );
-        },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
