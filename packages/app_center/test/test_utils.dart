@@ -62,14 +62,31 @@ extension WidgetTesterX on WidgetTester {
   BuildContext get context => element(find.byType(Scaffold).first);
   AppLocalizations get l10n => AppLocalizations.of(context);
 
-  Future<void> pumpApp(WidgetBuilder builder) async {
-    // The intended minimum size of the window.
+  Future<void> pumpApp(
+    WidgetBuilder builder, {
+    ThemeData? theme,
+    Locale? locale,
+    Size? viewport,
+    TextScaler? textScaler,
+  }) {
+    // Default to the intended minimum size of the window.
     view.physicalSize =
-        (const Size(800, 600) + const Offset(54, 54)) * view.devicePixelRatio;
+        (viewport ?? const Size(854, 654)) * view.devicePixelRatio;
+    if (viewport != null) addTearDown(view.resetPhysicalSize);
     return pumpWidget(
       MaterialApp(
-        theme: ThemeData(fontFamily: 'UbuntuRegular'),
+        theme: theme ?? ThemeData(fontFamily: 'UbuntuRegular'),
+        locale: locale,
+        supportedLocales: locale == null
+            ? const [Locale('en', 'US')]
+            : supportedLocales,
         localizationsDelegates: localizationsDelegates,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
         home: Scaffold(body: Builder(builder: builder)),
       ),
     );
@@ -263,6 +280,12 @@ MockSnapdService registerMockSnapdService({
 MockGtkApplicationNotifier createMockGtkApplicationNotifier() {
   final notifier = MockGtkApplicationNotifier();
   when(notifier.commandLine).thenReturn(null);
+  return notifier;
+}
+
+MockGtkApplicationNotifier registerMockGtkApplicationNotifier() {
+  final notifier = createMockGtkApplicationNotifier();
+  registerMockService<GtkApplicationNotifier>(notifier);
   return notifier;
 }
 
@@ -556,8 +579,9 @@ MockPackageKitService createMockPackageKitService({
     packageKit.updateAllPackages(any),
   ).thenAnswer((_) async => transactionId);
   when(packageKit.whatProvides(any)).thenAnswer((_) async => packageEvents!);
-  when(packageKit.remove(any, allowDeps: anyNamed('allowDeps')))
-      .thenAnswer((_) async => transactionId);
+  when(
+    packageKit.remove(any, allowDeps: anyNamed('allowDeps')),
+  ).thenAnswer((_) async => transactionId);
   when(
     packageKit.removeAll(any, allowDeps: anyNamed('allowDeps')),
   ).thenAnswer((_) async => transactionId);
