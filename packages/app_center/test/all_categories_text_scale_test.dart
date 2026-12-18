@@ -18,7 +18,7 @@ void main() {
       tester,
     ) async {
       for (final scale in [1.0, 1.25, 1.5, 2.0]) {
-        await _pumpDirectory(tester, width: width, scale: scale);
+        await _pumpAllCategoriesPage(tester, width: width, scale: scale);
         expect(tester.takeException(), isNull, reason: 'At $scale text scale');
 
         final cards = find.byType(CategoryCard);
@@ -98,7 +98,7 @@ void main() {
   testWidgets('resizing preserves focus and Tab reveals the next category', (
     tester,
   ) async {
-    await _pumpDirectory(tester, width: 860, scale: 1, height: 500);
+    await _pumpAllCategoriesPage(tester, width: 860, scale: 1, height: 500);
     final title = tester.l10n.snapCategoryDevicesAndIot;
     for (final category in SnapCategoryEnum.values.where((c) => !c.hidden)) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -106,7 +106,12 @@ void main() {
       if (category == SnapCategoryEnum.devicesAndIot) break;
     }
     for (final (width, scale) in [(640.0, 1.0), (860.0, 2.0)]) {
-      await _pumpDirectory(tester, width: width, scale: scale, height: 500);
+      await _pumpAllCategoriesPage(
+        tester,
+        width: width,
+        scale: scale,
+        height: 500,
+      );
       expect(
         Focus.of(tester.element(find.text(title))).hasPrimaryFocus,
         isTrue,
@@ -124,7 +129,7 @@ void main() {
   });
 }
 
-Future<void> _pumpDirectory(
+Future<void> _pumpAllCategoriesPage(
   WidgetTester tester, {
   required double width,
   required double scale,

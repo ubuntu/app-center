@@ -61,7 +61,7 @@ class AllCategoriesPage extends StatelessWidget {
                   ),
                   children: [
                     for (final category in categories)
-                      _DirectoryCard(category: category),
+                      _FocusableCategoryCard(category: category),
                   ],
                 );
               },
@@ -73,8 +73,8 @@ class AllCategoriesPage extends StatelessWidget {
   }
 }
 
-class _DirectoryCard extends StatelessWidget {
-  const _DirectoryCard({required this.category});
+class _FocusableCategoryCard extends StatelessWidget {
+  const _FocusableCategoryCard({required this.category});
 
   final SnapCategoryEnum category;
 

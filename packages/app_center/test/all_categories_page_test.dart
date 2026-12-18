@@ -14,7 +14,7 @@ import 'test_utils.dart';
 
 void main() {
   tearDown(resetAllServices);
-  _directoryTests();
+  _allCategoriesPageTests();
   group('store navigation', _storeNavigationTests);
 }
 
@@ -117,7 +117,7 @@ void _storeNavigationTests() {
     SnapCategoryEnum.games,
   ]) {
     testWidgets(
-      'opens ${category.name} snap results and returns to the directory',
+      'opens ${category.name} snap results and returns to All categories',
       (tester) async {
         final snapSearch = createMockSnapSearchProvider({
           SnapSearchParameters(category: category): [matchingCategorySnap],
@@ -167,11 +167,11 @@ void _storeNavigationTests() {
   }
 }
 
-void _directoryTests() {
+void _allCategoriesPageTests() {
   testWidgets('lists all 20 visible categories in enum order offline', (
     tester,
   ) async {
-    await _pumpDirectory(tester, size: const Size(800, 1400));
+    await _pumpAllCategoriesPage(tester, size: const Size(800, 1400));
 
     final names = _categoryNames(tester);
     expect(names, hasLength(20));
@@ -183,7 +183,7 @@ void _directoryTests() {
   });
 
   testWidgets('uses enum order for translated category names', (tester) async {
-    await _pumpDirectory(
+    await _pumpAllCategoriesPage(
       tester,
       size: const Size(800, 1400),
       locale: const Locale('fr'),
@@ -204,7 +204,7 @@ void _directoryTests() {
     testWidgets('lays out $columns columns at pane width $width', (
       tester,
     ) async {
-      await _pumpDirectory(tester, size: Size(width, 600));
+      await _pumpAllCategoriesPage(tester, size: Size(width, 600));
 
       final cards = find.byType(Card);
       final paintedRects = List.generate(cards.evaluate().length, (index) {
@@ -249,7 +249,7 @@ Future<void> _pumpStore(
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpDirectory(
+Future<void> _pumpAllCategoriesPage(
   WidgetTester tester, {
   required Size size,
   Locale locale = const Locale('en'),

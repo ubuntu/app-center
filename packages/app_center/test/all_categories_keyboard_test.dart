@@ -23,7 +23,7 @@ void main() {
   testWidgets('announces the translated heading and each card as one button', (
     tester,
   ) async {
-    await _pumpDirectory(
+    await _pumpAllCategoriesPage(
       tester,
       size: const Size(330, 2000),
       locale: const Locale('fr'),
@@ -73,7 +73,7 @@ void main() {
   });
 
   testWidgets(
-    'keyboard reaches the directory from Search and exits to Explore',
+    'keyboard reaches All categories from Search and exits to Explore',
     (
       tester,
     ) async {
@@ -129,7 +129,7 @@ void main() {
     testWidgets('native arrow traversal moves visible focus in $direction', (
       tester,
     ) async {
-      await _pumpDirectory(
+      await _pumpAllCategoriesPage(
         tester,
         size: const Size(800, 360),
         direction: direction,
@@ -166,7 +166,7 @@ void main() {
     testWidgets('Tab and Shift+Tab traverse and leave the $direction grid', (
       tester,
     ) async {
-      await _pumpDirectory(
+      await _pumpAllCategoriesPage(
         tester,
         size: const Size(800, 360),
         direction: direction,
@@ -177,22 +177,22 @@ void main() {
 
       // Entering in reverse must reach the last card, even though the scroll
       // position is still at the top.
-      Focus.of(tester.element(find.text('After directory'))).requestFocus();
+      Focus.of(tester.element(find.text('After grid'))).requestFocus();
       await tester.pumpAndSettle();
-      _expectFocused(find.text('After directory'), tester);
+      _expectFocused(find.text('After grid'), tester);
       for (final category in _categories.toList().reversed) {
         await _press(tester, LogicalKeyboardKey.tab, shift: true);
         _expectVisibleFocus(tester, category, viewport);
       }
       await _press(tester, LogicalKeyboardKey.tab, shift: true);
-      _expectFocused(find.text('Before directory'), tester);
+      _expectFocused(find.text('Before grid'), tester);
 
       for (final category in _categories) {
         await _press(tester, LogicalKeyboardKey.tab);
         _expectVisibleFocus(tester, category, viewport);
       }
       await _press(tester, LogicalKeyboardKey.tab);
-      _expectFocused(find.text('After directory'), tester);
+      _expectFocused(find.text('After grid'), tester);
     });
   }
 
@@ -312,7 +312,7 @@ Iterable<SemanticsNode> _focusedSemantics(WidgetTester tester, Finder finder) {
   );
 }
 
-Future<void> _pumpDirectory(
+Future<void> _pumpAllCategoriesPage(
   WidgetTester tester, {
   required Size size,
   TextDirection direction = TextDirection.ltr,
@@ -321,7 +321,7 @@ Future<void> _pumpDirectory(
 }) async {
   await tester.pumpApp(
     (context) {
-      const directory = YaruTheme(child: AllCategoriesPage());
+      const page = YaruTheme(child: AllCategoriesPage());
       return Directionality(
         textDirection: direction,
         child: surroundWithButtons
@@ -329,16 +329,16 @@ Future<void> _pumpDirectory(
                 children: [
                   TextButton(
                     onPressed: () {},
-                    child: const Text('Before directory'),
+                    child: const Text('Before grid'),
                   ),
-                  const Expanded(child: directory),
+                  const Expanded(child: page),
                   TextButton(
                     onPressed: () {},
-                    child: const Text('After directory'),
+                    child: const Text('After grid'),
                   ),
                 ],
               )
-            : directory,
+            : page,
       );
     },
     locale: locale,

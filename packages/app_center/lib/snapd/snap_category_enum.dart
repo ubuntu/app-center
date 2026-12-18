@@ -194,7 +194,8 @@ enum SnapCategoryEnum {
     _ => name,
   };
 
-  /// Returns the directory description; hidden categories may omit it.
+  /// Returns the description shown on the All categories page.
+  /// Hidden categories may omit it.
   String description(AppLocalizations l10n) => switch (this) {
     artAndDesign => l10n.snapCategoryArtAndDesignDescription,
     booksAndReference => l10n.snapCategoryBooksAndReferenceDescription,
