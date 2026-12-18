@@ -99,7 +99,8 @@ class GstreamerModel extends _$GstreamerModel {
     );
 
     final packageKit = getService<PackageKitService>();
-    await packageKit.cancelTransaction(state.value!.activeTransactionId!);
+    final transactionId = state.value!.activeTransactionId!;
+    if (!await packageKit.cancelTransaction(transactionId)) return;
     state = AsyncData(await _getPackageInfos());
   }
 }

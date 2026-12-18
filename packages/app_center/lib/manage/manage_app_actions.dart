@@ -174,6 +174,9 @@ class ManageAppActions extends ConsumerWidget {
       final progress = ref.watch(
         packageKitTransactionProgressProvider(debInfo.activeTransactionId),
       );
+      final cancellable = ref.watch(
+        packageKitTransactionCancellableProvider(debInfo.activeTransactionId),
+      );
       // A transaction started elsewhere can be of any kind, e.g. removing a
       // deb that has an update.
       final statusLabel = switch (debInfo.activeTransactionKind) {
@@ -226,7 +229,7 @@ class ManageAppActions extends ConsumerWidget {
               statusLabel,
               app.name,
             ),
-            onPressed: cancelCallback,
+            onPressed: cancellable ? cancelCallback : null,
           ),
         ],
       );

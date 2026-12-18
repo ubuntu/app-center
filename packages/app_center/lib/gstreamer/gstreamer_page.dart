@@ -4,6 +4,7 @@ import 'package:app_center/gstreamer/gstreamer.dart';
 import 'package:app_center/gstreamer/gstreamer_model.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
+import 'package:app_center/packagekit/packagekit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
@@ -134,11 +135,14 @@ class _GStreamerActionButton extends ConsumerWidget {
     }
 
     if (data.canCancel) {
+      final cancellable = ref.watch(
+        packageKitTransactionCancellableProvider(data.activeTransactionId),
+      );
       return Row(
         children: [
           _TransactionSpinner(activeTransactionId: data.activeTransactionId!),
           YaruSplitButton.outlined(
-            onPressed: data.canCancel
+            onPressed: cancellable
                 ? () => ref
                       .read(
                         gstreamerModelProvider(

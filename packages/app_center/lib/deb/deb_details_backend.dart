@@ -334,7 +334,8 @@ PackageSourceSnapshot _debSnapshot({
             kind: kind,
             targetId: packageId?.name,
             progress: percentage == null ? null : percentage / 100,
-            cancellable: ownTransaction != null,
+            cancellable:
+                ownTransaction != null && (ownMutation?.cancellable ?? true),
           ),
   );
 }

@@ -8,6 +8,8 @@ import 'package:app_center/providers/current_desktops_provider.dart';
 import 'package:appstream/appstream.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mockito/mockito.dart';
 import 'package:packagekit/packagekit.dart';
 import 'package:ubuntu_test/ubuntu_test.dart';
 import 'package:yaru/yaru.dart';
@@ -184,5 +186,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(YaruIcons.share), findsNothing);
+  });
+
+  testWidgets('cancel is disabled when the transaction disallows it', (
+    tester,
+  ) async {
+    final waitTransaction = Completer<void>();
+    final packageKit = createMockPackageKitService(
+      packageInfo: packageInfo,
+      transactionId: 42,
+    );
+    when(
+      packageKit.waitTransaction(any),
+    ).thenAnswer((_) => waitTransaction.future);
+    when(packageKit.canCancel(42)).thenReturn(false);
+    createMockAppstreamService(component: component);
+
+    await tester.pumpApp(
+      (_) => const ProviderScope(child: DebPage(id: 'testdeb')),
+    );
+    await tester.pump();
+    await tester.tap(find.text(tester.l10n.snapActionInstallLabel));
+    await tester.pump();
+    await tester.pump();
+
+    final cancel = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text(tester.l10n.snapActionCancelLabel),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(cancel.onPressed, isNull);
+
+    waitTransaction.complete();
+    await tester.pump();
   });
 }

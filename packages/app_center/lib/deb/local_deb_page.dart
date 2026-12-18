@@ -9,6 +9,7 @@ import 'package:app_center/deb/local_deb_model.dart';
 import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
+import 'package:app_center/packagekit/packagekit.dart';
 import 'package:app_center/packagekit/packagekit_remove_dialog.dart';
 import 'package:app_center/providers/current_desktops_provider.dart';
 import 'package:app_center/providers/uninstall_check_provider.dart';
@@ -178,8 +179,11 @@ class _LocalDebActionButtons extends ConsumerWidget {
       ),
     );
 
+    final cancellable = ref.watch(
+      packageKitTransactionCancellableProvider(debData.activeTransactionId),
+    );
     final cancelButton = OutlinedButton(
-      onPressed: debData.activeTransactionId != null
+      onPressed: debData.activeTransactionId != null && cancellable
           ? ref.read(localDebModelProvider(path: debData.path).notifier).cancel
           : null,
       child: Text(l10n.snapActionCancelLabel),

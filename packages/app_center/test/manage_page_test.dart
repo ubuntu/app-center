@@ -1016,6 +1016,7 @@ void main() {
   testWidgets('deb uninstall in progress labels cancel button', (
     tester,
   ) async {
+    createMockPackageKitService();
     final activeDeb = createLocalDebInfo(
       id: 'gimp',
       name: 'GIMP',
@@ -1055,6 +1056,7 @@ void main() {
   testWidgets('deb update tile names a removal started elsewhere', (
     tester,
   ) async {
+    createMockPackageKitService();
     final activeDeb = createLocalDebInfo(
       id: 'gimp',
       name: 'GIMP',

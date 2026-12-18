@@ -231,7 +231,8 @@ class InstalledApps extends _$InstalledApps {
     final app = _allApps.firstWhere((a) => a.id == debId);
     final debInfo = (app as ManageDebData).debInfo;
     if (debInfo.activeTransactionId == null) return;
-    await _packageKit.cancelTransaction(debInfo.activeTransactionId!);
+    final transactionId = debInfo.activeTransactionId!;
+    if (!await _packageKit.cancelTransaction(transactionId)) return;
     _updateDebTransactionId(debId, null);
   }
 

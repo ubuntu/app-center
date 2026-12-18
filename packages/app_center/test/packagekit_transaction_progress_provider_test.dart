@@ -177,4 +177,51 @@ void main() {
     container.dispose();
     expect(transaction.hasListeners, isFalse);
   });
+
+  group('cancellable', () {
+    const mutation = PackageKitMutation(
+      transactionId: 42,
+      kind: PackageKitMutationKind.update,
+      packageIds: [],
+    );
+
+    test('is true without a transaction id', () {
+      expect(
+        container.read(packageKitTransactionCancellableProvider(null)),
+        isTrue,
+      );
+    });
+
+    test('follows the reported value and ignores progress updates', () async {
+      final events = StreamController<PackageKitMutation>.broadcast();
+      addTearDown(events.close);
+      final packageKit = createMockPackageKitService();
+      when(packageKit.mutationEvents).thenAnswer((_) => events.stream);
+      var cancellable = true;
+      when(packageKit.canCancel(42)).thenAnswer((_) => cancellable);
+
+      final values = <bool>[];
+      container.listen(
+        packageKitTransactionCancellableProvider(42),
+        (_, next) => values.add(next),
+        fireImmediately: true,
+      );
+
+      events.add(mutation);
+      await settle();
+      expect(values, [true]);
+
+      cancellable = false;
+      events.add(
+        const PackageKitMutation(
+          transactionId: 42,
+          kind: PackageKitMutationKind.update,
+          packageIds: [],
+          cancellable: false,
+        ),
+      );
+      await settle();
+      expect(values, [true, false]);
+    });
+  });
 }

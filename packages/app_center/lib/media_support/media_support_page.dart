@@ -70,6 +70,9 @@ class _MediaSupportActions extends ConsumerWidget {
       final progress = ref.watch(
         packageKitTransactionProgressProvider(data.activeTransactionId),
       );
+      final cancellable = ref.watch(
+        packageKitTransactionCancellableProvider(data.activeTransactionId),
+      );
       return ActiveChangeStatus(
         actionLabel: switch (data.activeAction) {
           MediaSupportAction.install => l10n.snapActionInstallingLabel,
@@ -78,7 +81,9 @@ class _MediaSupportActions extends ConsumerWidget {
           null => l10n.snapActionInstallingLabel,
         },
         progress: progress ?? 0,
-        onCancelPressed: data.activeTransactionId == null ? null : model.cancel,
+        onCancelPressed: data.activeTransactionId != null && cancellable
+            ? model.cancel
+            : null,
       );
     }
 

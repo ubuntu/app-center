@@ -180,7 +180,8 @@ class LocalDebUpdatesModel extends _$LocalDebUpdatesModel {
       if (_isPreparing(debId)) _cancelRequested.add(debId);
       return;
     }
-    await _packageKit.cancelTransaction(deb!.activeTransactionId!);
+    final transactionId = deb!.activeTransactionId!;
+    if (!await _packageKit.cancelTransaction(transactionId)) return;
     _updateTransactionId(debId, null);
   }
 
