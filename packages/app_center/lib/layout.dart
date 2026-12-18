@@ -132,10 +132,7 @@ class ResponsiveLayoutBuilder extends StatelessWidget {
 }
 
 class ResponsiveLayoutScrollView extends StatelessWidget {
-  const ResponsiveLayoutScrollView({
-    super.key,
-    this.slivers = const [],
-  });
+  const ResponsiveLayoutScrollView({super.key, this.slivers = const []});
 
   final List<Widget> slivers;
 
@@ -144,13 +141,14 @@ class ResponsiveLayoutScrollView extends StatelessWidget {
     return ResponsiveLayoutBuilder(
       builder: (context) {
         return CustomScrollView(
-          slivers: [
-            for (final sliver in slivers)
-              SliverPadding(
-                padding: ResponsiveLayout.paddingOf(context),
-                sliver: sliver,
-              ),
-          ],
+          slivers: slivers
+              .map(
+                (s) => SliverPadding(
+                  padding: ResponsiveLayout.paddingOf(context),
+                  sliver: s,
+                ),
+              )
+              .toList(),
         );
       },
     );
