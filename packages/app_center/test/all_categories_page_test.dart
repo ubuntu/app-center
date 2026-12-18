@@ -1,258 +1,193 @@
 import 'package:app_center/categories/categories.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/snapd/snapd.dart';
-import 'package:app_center/store/store_app.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
 import 'package:yaru/yaru.dart';
 
-import 'all_categories_test_utils.dart';
 import 'test_utils.dart';
+
+final _categories = SnapCategoryEnum.values.where((c) => !c.hidden).toList();
 
 void main() {
   tearDown(resetAllServices);
-  _allCategoriesPageTests();
-  group('store navigation', _storeNavigationTests);
-}
 
-void _storeNavigationTests() {
-  setUp(registerAllCategoriesStoreServices);
-  testWidgets(
-    'sidebar places All categories after Games and separates Manage',
-    (
-      tester,
-    ) async {
-      await _pumpStore(tester);
-
-      final tiles = find.byType(YaruMasterTile);
-      final labels = tester
-          .widgetList<YaruMasterTile>(tiles)
-          .map(
-            (tile) => (tile.title! as Text).data,
-          )
-          .toList();
-      final games = labels.indexOf(tester.l10n.gamesPageLabel);
-      expect(labels.skip(games).take(3), [
-        tester.l10n.gamesPageLabel,
-        tester.l10n.snapCategoryAll,
-        tester.l10n.managePageLabel,
-      ]);
-      final all = tiles.at(games + 1);
-      final manage = tiles.at(games + 2);
-      expect(
-        find.descendant(
-          of: all,
-          matching: find.byIcon(YaruIcons.unordered_list),
-        ),
-        findsOneWidget,
-      );
-
-      final sidebar = find.ancestor(of: all, matching: find.byType(Scrollable));
-      final divider = find.descendant(
-        of: sidebar,
-        matching: find.byType(Divider),
-      );
-      final line = find.descendant(
-        of: divider,
-        matching: find.byType(DecoratedBox),
-      );
-      final lineRect = tester.getRect(line);
-      final sidebarRect = tester.getRect(sidebar);
-      expect(lineRect.height, 1);
-      final midX = lineRect.width / 2;
-      expect(
-        line,
-        paints..path(
-          color: DividerTheme.of(tester.element(divider)).color,
-          style: PaintingStyle.fill,
-          includes: [Offset(midX, 0.01), Offset(midX, 0.99)],
-          excludes: [Offset(midX, -0.01), Offset(midX, 1.01)],
-        ),
-      );
-      expect(lineRect.left - sidebarRect.left, 16);
-      expect(sidebarRect.right - lineRect.right, 16);
-      expect(tester.getTopLeft(manage).dy - lineRect.bottom, 8);
-      expect(lineRect.top - tester.getBottomLeft(all).dy, greaterThan(8));
-      expect(
-        tester.getSemantics(divider),
-        same(
-          tester.getSemantics(
-            find.descendant(
-              of: sidebar,
-              matching: find.byType(Viewport),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(all);
-      await tester.pumpAndSettle();
-      expectAllCategoriesSelected(tester);
-      await tester.tapAt(lineRect.center);
-      await tester.pumpAndSettle();
-      expectAllCategoriesSelected(tester);
-      Focus.of(
-        tester.element(find.text(tester.l10n.snapCategoryAll).first),
-      ).requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      expect(
-        Focus.of(
-          tester.element(find.text(tester.l10n.managePageLabel)),
-        ).hasPrimaryFocus,
-        isTrue,
-      );
-    },
-    semanticsEnabled: true,
-  );
-
-  for (final category in [
-    SnapCategoryEnum.artAndDesign,
-    SnapCategoryEnum.productivity,
-    SnapCategoryEnum.featured,
-    SnapCategoryEnum.games,
-  ]) {
-    testWidgets(
-      'opens ${category.name} snap results and returns to All categories',
-      (tester) async {
-        final snapSearch = createMockSnapSearchProvider({
-          SnapSearchParameters(category: category): [matchingCategorySnap],
-        });
-        await _pumpStore(
-          tester,
-          app: ProviderScope(
-            overrides: [
-              snapSearchProvider.overrideWith(
-                (ref, query) => snapSearch(query),
-              ),
-            ],
-            child: const StoreApp(),
-          ),
-        );
-
-        final tile = find.widgetWithText(
-          YaruMasterTile,
-          tester.l10n.snapCategoryAll,
-        );
-        await tester.tap(tile);
-        await tester.pumpAndSettle();
-        final page = find.byType(AllCategoriesPage);
-        final scrollable = find.descendant(
-          of: page,
-          matching: find.byType(Scrollable),
-        );
-        final card = find.descendant(
-          of: page,
-          matching: find.widgetWithText(Card, category.localize(tester.l10n)),
-        );
-        await tester.scrollUntilVisible(card, 250, scrollable: scrollable);
-        await tester.pumpAndSettle();
-        final cardRect = tester.getRect(card);
-        await tester.tapAt(cardRect.bottomRight - const Offset(12, 12));
-        await tester.pumpAndSettle();
-
-        expectCategoryResults(tester, category);
-
-        await tester.tap(find.byType(YaruBackButton));
-        await tester.pumpAndSettle();
-        expect(page, findsOneWidget);
-        expect(tester.getRect(card), cardRect);
-        expectAllCategoriesSelected(tester);
-      },
-    );
-  }
-}
-
-void _allCategoriesPageTests() {
-  testWidgets('lists all 20 visible categories in enum order offline', (
+  testWidgets('lists all visible categories offline in a stable order', (
     tester,
   ) async {
-    await _pumpAllCategoriesPage(tester, size: const Size(800, 1400));
+    for (final language in ['en', 'fr']) {
+      await _pumpAllCategoriesPage(tester, 330, locale: Locale(language));
+      final l10n = tester.l10n;
+      final cards = tester.widgetList<CategoryCard>(find.byType(CategoryCard));
+      expect(cards.map((card) => card.category), _categories);
+      expect(cards, hasLength(20));
+      expect(cards.elementAt(6).category, SnapCategoryEnum.featured);
+      final heading = tester.getSemantics(find.text(l10n.snapCategoryAll));
+      expect(heading.flagsCollection.isHeader, isTrue);
 
-    final names = _categoryNames(tester);
-    expect(names, hasLength(20));
-    expect(names.toSet(), hasLength(20));
-    expect(names, _visibleCategoryNames(tester));
-    expect(names[6], 'Featured');
-    expect(find.text('Discover a selection of featured apps'), findsOneWidget);
-    expect(find.text('Draw, paint and design graphics'), findsOneWidget);
+      // Even when the text is shortened, announce the full label once.
+      expect(find.semantics.byAction(SemanticsAction.tap), findsNWidgets(20));
+      final descriptions = <String>{};
+      for (final category in _categories) {
+        final name = category.localize(l10n);
+        final description = category.description(l10n);
+        expect(description.trim(), isNotEmpty);
+        if (language == 'en') expect(descriptions.add(description), isTrue);
+        expect(find.text(description), findsOneWidget);
+        final button = tester.getSemantics(find.text(name));
+        expect(button.label, '$name. $description');
+        expect(button.flagsCollection.isButton, isTrue);
+        expect(
+          button.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+      }
+    }
   });
 
-  testWidgets('uses enum order for translated category names', (tester) async {
-    await _pumpAllCategoriesPage(
-      tester,
-      size: const Size(800, 1400),
-      locale: const Locale('fr'),
-    );
-
-    final names = _categoryNames(tester);
-    expect(names, _visibleCategoryNames(tester));
-    expect(names[6], 'En vedette');
-    expect(names, isNot([...names]..sort()));
-  });
-
-  for (final (width, columns) in [
-    (868.0, 2),
-    (869.0, 3),
-    (1469.0, 4),
-    (2000.0, 4),
-  ]) {
-    testWidgets('lays out $columns columns at pane width $width', (
+  for (final (width, columns) in [(868.0, 2), (869.0, 3), (1469.0, 4)]) {
+    testWidgets('keeps $columns columns at $width with enlarged text', (
       tester,
     ) async {
-      await _pumpAllCategoriesPage(tester, size: Size(width, 600));
-
-      final cards = find.byType(Card);
-      final paintedRects = List.generate(cards.evaluate().length, (index) {
-        return tester.getRect(
-          find
-              .descendant(
-                of: cards.at(index),
-                matching: find.byType(Material),
-              )
-              .first,
+      for (final scale in [1.0, 1.25, 1.5, 2.0]) {
+        await _pumpAllCategoriesPage(tester, width, scale: scale);
+        final cards = find.byType(CategoryCard);
+        final first = tester.getRect(cards.first);
+        final last = tester.getRect(cards.at(columns - 1));
+        final nextRow = tester.getRect(cards.at(columns));
+        final gutter = ResponsiveLayout.paddingOf(
+          tester.element(cards.first),
+        ).left;
+        expect(first.left, gutter);
+        expect(width - last.right, closeTo(gutter, 0.01));
+        expect(last.top, first.top);
+        expect(nextRow.top - first.bottom, kSpacingSmall);
+        final icon = tester.getRect(find.byIcon(_categories.first.icon(true)));
+        final title = tester.getRect(
+          find.text(_categories.first.localize(tester.l10n)),
         );
-      });
-      final first = paintedRects.first;
-      final firstRow = paintedRects
-          .takeWhile((rect) => rect.top == first.top)
-          .toList();
-      expect(firstRow, hasLength(columns));
-      final heading = tester.getRect(find.text(tester.l10n.snapCategoryAll));
-      final gutter = ResponsiveLayout.paddingOf(
-        tester.element(cards.first),
-      ).left;
-      expect(heading.left, gutter);
-      expect(heading.top, kPagePadding);
-      expect(first.left, gutter + kCardMargin);
-      expect(first.top - heading.bottom, kPagePadding + kCardMargin);
-      expect(width - firstRow.last.right, closeTo(gutter + kCardMargin, 0.001));
-      expect(firstRow[1].left - first.right, closeTo(16, 0.001));
-      expect(paintedRects[columns].top - first.bottom, 16);
-      for (final rect in paintedRects) {
-        expect(rect.width, closeTo(first.width, 0.001));
-        expect(rect.height, first.height);
+        expect(icon.size, const Size.square(kIconSize));
+        expect(icon.top, title.top);
+        expect(title.left - icon.right, kCardSpacing);
+
+        // Long Hungarian titles must remain distinguishable after truncation.
+        final prefixes = <String>{};
+        for (final category in _categories) {
+          final name = category.localize(tester.l10n);
+          final text = tester.renderObject<RenderParagraph>(find.text(name));
+          final end = text.didExceedMaxLines
+              ? text
+                    .getPositionForOffset(text.size.centerRight(Offset.zero))
+                    .offset
+              : name.length;
+          expect(prefixes.add(name.substring(0, end)), isTrue, reason: name);
+        }
       }
     });
   }
-}
 
-Future<void> _pumpStore(
-  WidgetTester tester, {
-  Widget app = const ProviderScope(child: StoreApp()),
-}) async {
-  await tester.pumpApp((_) => app);
-  await tester.pumpAndSettle();
+  for (final direction in TextDirection.values) {
+    testWidgets('arrows and Tab follow $direction reading order', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        (_) => Directionality(
+          textDirection: direction,
+          child: Column(
+            children: [
+              TextButton(onPressed: () {}, child: const Text('Before')),
+              const Expanded(child: AllCategoriesPage()),
+              TextButton(onPressed: () {}, child: const Text('After')),
+            ],
+          ),
+        ),
+        viewport: const Size(800, 360),
+      );
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.byType(Viewport));
+      Future<void> move(
+        LogicalKeyboardKey key,
+        SnapCategoryEnum category,
+      ) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        final name = category.localize(tester.l10n);
+        expect(
+          Focus.of(tester.element(find.text(name))).hasPrimaryFocus,
+          isTrue,
+        );
+        final card = tester.getRect(find.widgetWithText(CategoryCard, name));
+        expect(card.top, greaterThanOrEqualTo(viewport.top));
+        expect(card.bottom, lessThanOrEqualTo(viewport.bottom));
+      }
+
+      // Enter from the end while the grid is still scrolled to the top.
+      Focus.of(tester.element(find.text('After'))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      for (final category in _categories.reversed) {
+        await move(LogicalKeyboardKey.tab, category);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('Before'))).hasPrimaryFocus,
+        isTrue,
+      );
+
+      await move(LogicalKeyboardKey.tab, _categories.first);
+      final forward = direction == TextDirection.ltr
+          ? LogicalKeyboardKey.arrowRight
+          : LogicalKeyboardKey.arrowLeft;
+      await move(forward, SnapCategoryEnum.booksAndReference);
+      await move(LogicalKeyboardKey.arrowDown, SnapCategoryEnum.devicesAndIot);
+      await move(
+        LogicalKeyboardKey.arrowUp,
+        SnapCategoryEnum.booksAndReference,
+      );
+      for (final category in _categories.skip(2)) {
+        await move(LogicalKeyboardKey.tab, category);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('After'))).hasPrimaryFocus,
+        isTrue,
+      );
+    });
+  }
+
+  testWidgets('resizing preserves focus and Tab reveals the next card', (
+    tester,
+  ) async {
+    await _pumpAllCategoriesPage(tester, 1000, height: 500);
+    final title = find.text(tester.l10n.snapCategoryDevicesAndIot);
+    Focus.of(tester.element(title)).requestFocus();
+    await tester.pumpAndSettle();
+    await _pumpAllCategoriesPage(tester, 640, height: 500, scale: 2);
+    expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final next = tester.l10n.snapCategoryEducation;
+    expect(Focus.of(tester.element(find.text(next))).hasPrimaryFocus, isTrue);
+    expect(
+      tester.getRect(find.widgetWithText(CategoryCard, next)).bottom,
+      lessThanOrEqualTo(500),
+    );
+  });
 }
 
 Future<void> _pumpAllCategoriesPage(
-  WidgetTester tester, {
-  required Size size,
-  Locale locale = const Locale('en'),
+  WidgetTester tester,
+  double width, {
+  double height = 2500,
+  double scale = 1,
+  Locale locale = const Locale('hu'),
 }) async {
   await tester.pumpApp(
     (_) => const AllCategoriesPage(),
@@ -260,28 +195,8 @@ Future<void> _pumpAllCategoriesPage(
       textTheme: yaruLight.textTheme.apply(fontFamily: 'UbuntuRegular'),
     ),
     locale: locale,
-    viewport: size,
+    viewport: Size(width, height),
+    textScaler: TextScaler.linear(scale),
   );
   await tester.pumpAndSettle();
 }
-
-List<String> _categoryNames(WidgetTester tester) {
-  final cards = find.byType(Card);
-  return List.generate(cards.evaluate().length, (index) {
-    return tester
-        .widget<Text>(
-          find
-              .descendant(
-                of: cards.at(index),
-                matching: find.byType(Text),
-              )
-              .first,
-        )
-        .data!;
-  });
-}
-
-List<String> _visibleCategoryNames(WidgetTester tester) => [
-  for (final category in SnapCategoryEnum.values)
-    if (!category.hidden) category.localize(tester.l10n),
-];
