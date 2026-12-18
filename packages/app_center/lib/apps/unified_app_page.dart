@@ -7,6 +7,7 @@ import 'package:app_center/apps/app_details_state.dart';
 import 'package:app_center/apps/app_page.dart';
 import 'package:app_center/apps/app_title_bar.dart';
 import 'package:app_center/apps/apps_utils.dart';
+import 'package:app_center/apps/channel_switch_dialog.dart';
 import 'package:app_center/apps/package_format_dialog.dart';
 import 'package:app_center/apps/uninstall_dependents_dialog.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
@@ -15,6 +16,7 @@ import 'package:app_center/error/error.dart';
 import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/manage/local_snap_providers.dart';
+import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/ratings/ratings_l10n.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
 import 'package:app_center/widgets/shimmer_placeholder.dart';
@@ -210,6 +212,19 @@ class _ActionBar extends ConsumerWidget {
         if (format.installState == InstallState.installed) format.action,
     ].nonNulls.toList();
 
+    // A channel switch is offered when the active snap has several channels.
+    final hasChannels =
+        state.activePackage.format == PackageFormat.snap &&
+        (state.targets
+                    .firstWhereOrNull(
+                      (group) => group.sourceId == state.activePackage.sourceId,
+                    )
+                    ?.options
+                    .length ??
+                0) >
+            1;
+    final hasFormats = state.formats.length > 1;
+
     Future<void> runUninstall() async {
       Future<bool> confirm(List<String> dependents) =>
           confirmUninstallWithDependents(
@@ -282,22 +297,36 @@ class _ActionBar extends ConsumerWidget {
                     : null,
                 child: Text(l10n.snapActionRemoveLabel),
               ),
-            if (state.formats.length > 1)
+            if (hasChannels || hasFormats)
               YaruPopupMenuButton<void>(
                 showArrow: false,
                 semanticLabel: l10n.appMoreActionsSemanticLabel,
                 childPadding: const EdgeInsets.symmetric(horizontal: 2),
                 itemBuilder: (_) => [
-                  PopupMenuItem<void>(
-                    onTap: () =>
-                        unawaited(showPackageFormatDialog(context, entry)),
-                    child: IntrinsicWidth(
-                      child: ListTile(
-                        mouseCursor: SystemMouseCursors.click,
-                        title: Text(l10n.appDetailsChoosePackageFormatAction),
+                  if (hasChannels)
+                    PopupMenuItem<void>(
+                      onTap: () => unawaited(
+                        showSnapChannelSwitchDialog(context, entry),
+                      ),
+                      child: IntrinsicWidth(
+                        child: ListTile(
+                          mouseCursor: SystemMouseCursors.click,
+                          title: Text(l10n.snapActionSwitchChannelLabel),
+                        ),
                       ),
                     ),
-                  ),
+                  if (hasChannels && hasFormats) const PopupMenuDivider(),
+                  if (hasFormats)
+                    PopupMenuItem<void>(
+                      onTap: () =>
+                          unawaited(showPackageFormatDialog(context, entry)),
+                      child: IntrinsicWidth(
+                        child: ListTile(
+                          mouseCursor: SystemMouseCursors.click,
+                          title: Text(l10n.appDetailsChoosePackageFormatAction),
+                        ),
+                      ),
+                    ),
                 ],
                 child: const Icon(YaruIcons.view_more),
               ),

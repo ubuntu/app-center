@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_center/apps/app_details_entry.dart';
 import 'package:app_center/apps/app_details_model.dart';
 import 'package:app_center/apps/app_details_state.dart';
+import 'package:app_center/apps/channel_switch_dialog.dart';
 import 'package:app_center/apps/package_details_backend.dart';
 import 'package:app_center/apps/unified_app_page.dart';
 import 'package:app_center/apps/uninstall_format_dialog.dart';
@@ -50,6 +51,7 @@ void main() {
     PackageSourceSnapshot? snap,
     PackageSourceSnapshot? deb,
     bool debEntry = false,
+    List<String>? channels,
     Widget Function(Widget child)? wrap,
   }) async {
     final entry = debEntry ? _debEntry : _entry;
@@ -71,6 +73,7 @@ void main() {
                 createSourceSnapshot(
                   testSnapKey,
                   activeOperation: activeOperation,
+                  channels: channels,
                 ),
           ),
         ),
@@ -121,7 +124,7 @@ void main() {
   testWidgets('shows only a spinner and no format menu until decided', (
     tester,
   ) async {
-    await pumpPage(tester);
+    await pumpPage(tester, channels: ['latest/stable']);
 
     expect(find.byType(YaruCircularProgressIndicator), findsOneWidget);
     expect(find.byType(YaruSplitButton), findsNothing);
@@ -131,7 +134,7 @@ void main() {
 
     expect(find.byType(YaruCircularProgressIndicator), findsNothing);
     expect(find.text(tester.l10n.snapActionInstallLabel), findsOneWidget);
-    // A single package format leaves nothing to choose from.
+    // A single format with a single channel leaves nothing to choose from.
     expect(find.byIcon(YaruIcons.view_more), findsNothing);
   });
 
@@ -141,6 +144,52 @@ void main() {
     await finishLookup(tester, snap: true, deb: true);
 
     expect(find.byIcon(YaruIcons.view_more), findsOneWidget);
+    await tester.tap(find.byIcon(YaruIcons.view_more));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text(tester.l10n.snapActionSwitchChannelLabel), findsOneWidget);
+    expect(
+      find.text(tester.l10n.appDetailsChoosePackageFormatAction),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows the channel menu for a snap with several channels', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await finishLookup(tester);
+
+    expect(find.byIcon(YaruIcons.view_more), findsOneWidget);
+    await tester.tap(find.byIcon(YaruIcons.view_more));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text(tester.l10n.snapActionSwitchChannelLabel), findsOneWidget);
+    expect(
+      find.text(tester.l10n.appDetailsChoosePackageFormatAction),
+      findsNothing,
+    );
+  });
+
+  testWidgets('opens the channel dialog from the switch channel menu item', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await finishLookup(tester);
+
+    await tester.tap(find.byIcon(YaruIcons.view_more));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.text(tester.l10n.snapActionSwitchChannelLabel),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(SnapChannelSwitchDialog), findsOneWidget);
   });
 
   testWidgets('hides a running change until decided', (tester) async {

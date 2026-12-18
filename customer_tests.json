@@ -5,7 +5,9 @@
       "explains the publisher badge",
       "blocks installing another format while one is installed",
       "does not warn when the only format is installed",
-      "warns when several formats are installed",
+      "warns when several formats are installed"
+    ],
+    "packages/app_center/test/channel_switch_dialog_test.dart": [
       "installs the snap from the picked channel",
       "switches the channel of an installed snap"
     ],

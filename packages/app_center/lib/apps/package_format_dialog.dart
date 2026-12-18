@@ -11,14 +11,11 @@ import 'package:app_center/l10n.dart';
 import 'package:app_center/layout.dart';
 import 'package:app_center/mapping/package_source_descriptor.dart';
 import 'package:app_center/widgets/active_change_content.dart';
-import 'package:app_center/widgets/channel_dropdown.dart';
 import 'package:app_center/widgets/hyperlink_text.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
 
-const _kChannelDropdownWidth = 170.0;
 const _kDialogMaxWidth = 1040.0;
 
 Future<void> showPackageFormatDialog(
@@ -161,7 +158,6 @@ class _FormatTable extends ConsumerStatefulWidget {
 }
 
 class _FormatTableState extends ConsumerState<_FormatTable> {
-  final _selectedChannels = <String, String>{};
   final _expanded = <String>{};
 
   Widget _cell(Widget child) =>
@@ -173,8 +169,6 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
       style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
     ),
   );
-
-  Widget _text(String? value) => _cell(Text(value ?? kMissingValue));
 
   Widget _action(
     AppLocalizations l10n,
@@ -214,23 +208,6 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
     );
   }
 
-  Widget _channel(FormatOption option, List<TargetOption> channels) {
-    if (option.format != PackageFormat.snap || channels.length < 2) {
-      return _text(option.channel);
-    }
-    final selected = _selectedChannels[option.sourceId] ?? option.channel;
-    return _cell(
-      ChannelDropdown(
-        width: _kChannelDropdownWidth,
-        channels: [for (final channel in channels) channel.label],
-        selected: selected,
-        label: selected ?? kMissingValue,
-        onSelected: (value) =>
-            setState(() => _selectedChannels[option.sourceId] = value),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -253,10 +230,6 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
               SizedBox(
                 width: widths.publisher,
                 child: _header(theme, l10n.snapPagePublisherLabel),
-              ),
-              SizedBox(
-                width: _ColumnWidths.channel,
-                child: _header(theme, l10n.snapPageChannelLabel),
               ),
               SizedBox(
                 width: widths.version,
@@ -285,20 +258,8 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
     _ColumnWidths widths,
     FormatOption option,
   ) {
-    final channels =
-        widget.state.targets
-            .firstWhereOrNull((group) => group.sourceId == option.sourceId)
-            ?.options ??
-        const <TargetOption>[];
-    final selected = _selectedChannels[option.sourceId];
-    // Rows show the default release until another channel is picked.
-    final target = selected == null || selected == option.channel
-        ? null
-        : channels.firstWhereOrNull((channel) => channel.label == selected);
-    final version = (target?.version ?? option.version).valueOrNull;
-    final confinement = target != null
-        ? target.confinement
-        : option.confinement.valueOrNull;
+    final version = option.version.valueOrNull;
+    final confinement = option.confinement.valueOrNull;
 
     final expanded = _expanded.contains(option.sourceId);
 
@@ -349,10 +310,6 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
             child: _cell(_PublisherLabel(option.publisher.valueOrNull)),
           ),
           SizedBox(
-            width: _ColumnWidths.channel,
-            child: _channel(option, channels),
-          ),
-          SizedBox(
             width: widths.version,
             child: _cell(
               Tooltip(
@@ -380,7 +337,7 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
               l10n,
               model,
               option.sourceId,
-              target != null ? target.action : option.action,
+              option.action,
             ),
           ),
         ],
@@ -390,10 +347,9 @@ class _FormatTableState extends ConsumerState<_FormatTable> {
         width: widths.detail,
         version: version,
         confinement: confinement,
-        releaseDate: (target?.releaseDate ?? option.releaseDate).valueOrNull,
-        size: (target?.size ?? option.size).valueOrNull,
-        showsInstalled:
-            target == null && option.installState == InstallState.installed,
+        releaseDate: option.releaseDate.valueOrNull,
+        size: option.size.valueOrNull,
+        showsInstalled: option.installState == InstallState.installed,
       ),
     );
   }
@@ -409,8 +365,6 @@ class _ColumnWidths {
       version = scaler.scale(120),
       permissions = scaler.scale(120),
       detail = scaler.scale(180);
-
-  static const channel = _kChannelDropdownWidth + 2 * kSpacing;
 
   final double format;
   final double publisher;
