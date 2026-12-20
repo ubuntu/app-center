@@ -15,7 +15,10 @@ parts:
         export FLUTTER_STORAGE_BASE_URL=https://flutter-experimental.ubuntu.com
       fi
 
-      bash $CRAFT_PART_SRC/scripts/install-fvm.sh
+      # Pinned to the FVM version that the CI setup action uses. The Snap
+      # workflow reads this version for its cache of the FVM release tarball.
+      FVM_TARBALL_CACHE=$CRAFT_PART_SRC/.ci-cache/fvm \
+        bash $CRAFT_PART_SRC/scripts/install-fvm.sh 4.3.1
       fvm install
       fvm flutter doctor
     build-packages:

@@ -61,7 +61,40 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive      
+          submodules: recursive
+      # `source: .` copies the checkout into the snapcraft build, so the FVM
+      # release tarball is cached in .ci-cache/fvm, where install-fvm.sh
+      # picks it up instead of downloading it.
+      - name: Read the FVM version
+        id: fvm
+        shell: bash --noprofile --norc -euo pipefail {0}
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          version=$(grep -oP 'install-fvm\.sh \K[0-9][0-9A-Za-z.+-]*' snap/snapcraft.yaml)
+          case "$PLATFORM" in
+            amd64) arch=x64 ;;
+            *) arch="$PLATFORM" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tarball=fvm-$version-linux-$arch.tar.gz" >> "$GITHUB_OUTPUT"
+      - name: Cache FVM
+        id: cache-fvm
+        uses: actions/cache@v6
+        with:
+          path: .ci-cache/fvm
+          key: snap-fvm-${{ runner.os }}-${{ runner.arch }}-${{ steps.fvm.outputs.tarball }}
+      - name: Download FVM
+        if: steps.cache-fvm.outputs.cache-hit != 'true'
+        shell: bash --noprofile --norc -euo pipefail {0}
+        env:
+          VERSION: ${{ steps.fvm.outputs.version }}
+          TARBALL: ${{ steps.fvm.outputs.tarball }}
+        run: |
+          mkdir -p .ci-cache/fvm
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
+            -o ".ci-cache/fvm/$TARBALL" \
+            "https://github.com/btwld/fvm/releases/download/$VERSION/$TARBALL"
       - uses: canonical/craft-actions/snapcraft/pack@v1
         id: snapcraft
       - uses: actions/upload-artifact@v4

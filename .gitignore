@@ -56,3 +56,6 @@ app.*.map.json
 **/*.freezed.dart
 **/*.g.dart
 **/*.mocks.dart
+
+# CI caches copied into the snap build
+.ci-cache/

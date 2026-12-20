@@ -1,8 +1,25 @@
 #!/usr/bin/env bash
 
-# Release URL
-# https://api.github.com/repos/leoafarias/fvm/releases/latest redirects to the URL below
-RELEASE_URL=https://api.github.com/repositories/172011048/releases/latest
+# FVM's GitHub repository, used to resolve the latest release and download it.
+FVM_REPO=btwld/fvm
+
+# Retry transient network and server errors, and fail on HTTP errors.
+CURL_OPTS=(--fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors)
+
+# Print the tag of the latest FVM release. The github.com redirect is tried
+# first since it is not subject to the unauthenticated REST API rate limit
+# (60 requests per hour per IP), which shared CI runners regularly exhaust.
+latest_fvm_version() {
+  local url tag
+  url=$(curl "${CURL_OPTS[@]}" --head --output /dev/null --write-out '%{url_effective}' \
+    "https://github.com/$FVM_REPO/releases/latest") && tag="${url##*/tag/}"
+  if [ -n "$tag" ] && [ "$tag" != "$url" ]; then
+    echo "$tag"
+    return
+  fi
+  curl "${CURL_OPTS[@]}" "https://api.github.com/repos/$FVM_REPO/releases/latest" |
+    grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
+}
 
 # Function to log messages with date and time
 log_message() {
@@ -59,7 +76,7 @@ fi
 
 # Define the URL of the FVM binary
 if [ -z "$1" ]; then
-  FVM_VERSION=$(curl -s $RELEASE_URL | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+  FVM_VERSION=$(latest_fvm_version)
   if [ -z "$FVM_VERSION" ]; then
       error "Failed to fetch latest FVM version."
   fi
@@ -86,10 +103,19 @@ if [ -d "$FMV_DIR_BIN" ]; then
     fi
 fi
 
-# Download FVM
-URL="https://github.com/leoafarias/fvm/releases/download/$FVM_VERSION/fvm-$FVM_VERSION-$OS-$ARCH.tar.gz"
-if ! curl -L "$URL" -o fvm.tar.gz; then
-    error "Download failed. Check your internet connection and URL: $URL"
+# Download FVM, or use the release tarball from FVM_TARBALL_CACHE when that
+# directory has it (CI restores it there).
+TARBALL="fvm-$FVM_VERSION-$OS-$ARCH.tar.gz"
+if [ -n "$FVM_TARBALL_CACHE" ] && [ -f "$FVM_TARBALL_CACHE/$TARBALL" ]; then
+    log_message "Using cached $FVM_TARBALL_CACHE/$TARBALL."
+    if ! cp "$FVM_TARBALL_CACHE/$TARBALL" fvm.tar.gz; then
+        error "Failed to copy the cached FVM tarball."
+    fi
+else
+    URL="https://github.com/$FVM_REPO/releases/download/$FVM_VERSION/$TARBALL"
+    if ! curl "${CURL_OPTS[@]}" "$URL" -o fvm.tar.gz; then
+        error "Download failed. Check your internet connection and URL: $URL"
+    fi
 fi
 
 
