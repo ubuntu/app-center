@@ -54,10 +54,9 @@ static void my_application_activate(GApplication* application) {
   const GdkRGBA bg_color{};
   fl_view_set_background_color(view, &bg_color);
 
-  gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
-
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  gtk_widget_show(GTK_WIDGET(view));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

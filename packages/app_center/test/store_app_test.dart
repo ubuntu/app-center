@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gtk/gtk.dart';
+import 'package:handy_window/handy_window.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:packagekit/packagekit.dart';
@@ -659,6 +660,55 @@ void main() {
 
       expect(ModalRoute.isCurrentOf(homeContext), isTrue);
       expect(pagesNavigator.canPop(), isFalse);
+    });
+  });
+
+  group('window clipping', () {
+    testWidgets('clips content to native window border radius', (tester) async {
+      registerMockService<GtkApplicationNotifier>(
+        createMockGtkApplicationNotifier(),
+      );
+      registerMockService<RatingsService>(registerMockRatingsService());
+      registerMockSnapdService();
+      registerMockDriversService();
+
+      await tester.pumpWidget(const ProviderScope(child: StoreApp()));
+      await tester.pump();
+
+      expect(find.byType(HandyWindow), findsOneWidget);
+      ClipRRect findClip() => tester.widget<ClipRRect>(
+        find
+            .descendant(
+              of: find.byType(HandyWindow),
+              matching: find.byType(ClipRRect),
+            )
+            .first,
+      );
+
+      expect(findClip().clipBehavior, Clip.none);
+
+      const codec = StandardMethodCodec();
+      final message = codec.encodeMethodCall(
+        MethodCall('borderRadiusChanged', <String, Object>{
+          'viewId': tester.view.viewId,
+          'topLeft': 15.0,
+          'topRight': 15.0,
+          'bottomLeft': 15.0,
+          'bottomRight': 15.0,
+        }),
+      );
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'handy_window',
+        message,
+        (_) {},
+      );
+      await tester.pump();
+
+      expect(
+        findClip().borderRadius,
+        const BorderRadius.all(Radius.circular(15)),
+      );
+      expect(findClip().clipBehavior, Clip.antiAlias);
     });
   });
 
