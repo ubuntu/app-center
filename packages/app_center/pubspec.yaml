@@ -34,7 +34,7 @@ dependencies:
   glib: ^0.0.1
   gsettings: ^0.2.8
   gtk: ^2.2.0
-  handy_window: ^0.4.0
+  handy_window: ^0.5.0
   http: ^1.2.2
   intl: any
   json_annotation: ^4.9.0

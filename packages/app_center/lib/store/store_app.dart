@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:gtk/gtk.dart';
+import 'package:handy_window/handy_window.dart';
 import 'package:material_ui/material_ui.dart' hide AboutDialog, showAboutDialog;
 import 'package:snapd/snapd.dart';
 import 'package:ubuntu_service/ubuntu_service.dart';
@@ -140,6 +141,7 @@ class _StoreAppState extends ConsumerState<StoreApp>
         },
         child: YaruTheme(
           builder: (context, yaru, child) => MaterialApp(
+            builder: HandyWindow.builder,
             theme: yaru.theme.customize(locale: _locale),
             darkTheme: yaru.darkTheme.customize(locale: _locale),
             highContrastTheme: yaruHighContrastLight.customize(
